@@ -58,7 +58,7 @@
       pipButton.setAttribute("aria-label", label);
       pipButton.setAttribute("title", label);
       pipButton.setAttribute("aria-pressed", String(inPip));
-      const text = pipButton.querySelector(".b2-control-label");
+      const text = pipButton.querySelector(".b2-control-text");
       if (text) text.textContent = inPip ? "Return to page" : "Picture in picture";
     };
     const restorePip = () => {
@@ -157,6 +157,41 @@
     };
     listen(pipButton, "click", enterPip);
     const alive = () => !disposed;
+    let statusFadeTimer = null;
+    let statusClearTimer = null;
+    const clearStatusFadeTimers = () => {
+      if (statusFadeTimer !== null) clearTimeout(statusFadeTimer);
+      if (statusClearTimer !== null) clearTimeout(statusClearTimer);
+      statusFadeTimer = null;
+      statusClearTimer = null;
+    };
+    const resetStatusFade = () => {
+      clearStatusFadeTimers();
+      if (!alive()) return;
+      status.removeAttribute("data-fading");
+      if (!status.textContent.trim()) return;
+      statusFadeTimer = setTimeout(() => {
+        statusFadeTimer = null;
+        if (!alive() || !status.textContent.trim()) return;
+        status.setAttribute("data-fading", "true");
+        const fadeDuration = window.matchMedia?.(
+          "(prefers-reduced-motion: reduce)",
+        ).matches
+          ? 0
+          : 500;
+        statusClearTimer = setTimeout(() => {
+          statusClearTimer = null;
+          if (alive()) status.textContent = "";
+        }, fadeDuration);
+      }, 15000);
+    };
+    const statusObserver = new MutationObserver(resetStatusFade);
+    statusObserver.observe(status, {
+      childList: true,
+      characterData: true,
+      subtree: true,
+    });
+    resetStatusFade();
     const updatePipTimeline = () => {
       if (!pipTimeline) return;
       const duration = video.duration;
@@ -175,8 +210,11 @@
       if (!pipMuteButton) return;
       const muted = video.muted || video.volume === 0;
       pipMuteButton.disabled = castRemoteActive;
-      pipMuteButton.textContent = muted ? "Unmute" : "Mute";
-      pipMuteButton.setAttribute("aria-label", muted ? "Unmute video" : "Mute video");
+      const label = muted ? "Unmute video" : "Mute video";
+      const text = pipMuteButton.querySelector(".b2-control-text");
+      if (text) text.textContent = muted ? "Unmute" : "Mute";
+      pipMuteButton.setAttribute("aria-label", label);
+      pipMuteButton.setAttribute("title", label);
       pipMuteButton.setAttribute("aria-pressed", String(muted));
       if (pipVolume) pipVolume.disabled = castRemoteActive;
     };
@@ -233,6 +271,8 @@
       setLoading(false);
       status.textContent =
         "Player setup could not be read. Reload this page to try again.";
+      resetStatusFade();
+      statusObserver.disconnect();
       return;
     }
     const validOffset = (value) => {
@@ -355,6 +395,13 @@
     const castCaptionsButton = document.getElementById("cast-captions-toggle");
     const castCaptionsLabel =
       castCaptionsButton?.querySelector(".b2-control-label");
+    const updateCaptionsButtonLabel = (enabled) => {
+      const text = castCaptionsLabel?.querySelector(".b2-control-text");
+      if (text) text.textContent = `Captions: ${enabled ? "On" : "Off"}`;
+      const label = enabled ? "Turn captions off" : "Turn captions on";
+      castCaptionsButton?.setAttribute("aria-label", label);
+      castCaptionsButton?.setAttribute("title", label);
+    };
     let airplayAvailability = null;
     const airplaySupported =
       typeof video.webkitShowPlaybackTargetPicker === "function";
@@ -412,7 +459,11 @@
       if (!playPauseButton || !playPauseLabel) return;
       const label = playing ? "Pause" : "Play";
       const icon = playing ? "pause" : "play";
-      playPauseLabel.innerHTML = `<i class="bi-${icon}-fill" aria-hidden="true"></i> ${label}`;
+      playPauseLabel.innerHTML = `<i class="bi-${icon}-fill" aria-hidden="true"></i> <span class="b2-control-text">${label}</span>`;
+      playPauseButton.setAttribute(
+        "title",
+        playing ? "Pause video" : "Play video",
+      );
       playPauseButton.setAttribute(
         "aria-label",
         playing ? "Pause video" : "Play video",
@@ -424,7 +475,7 @@
     }
     if (castCaptionsButton) {
       castCaptionsButton.disabled = true;
-      if (castCaptionsLabel) castCaptionsLabel.textContent = "Captions: Off";
+      updateCaptionsButtonLabel(false);
       castCaptionsButton.setAttribute("aria-pressed", "false");
     }
     const getRemoteMedia = () => {
@@ -484,16 +535,14 @@
         const enabled = activeRemoteTextTracks(media).length > 0;
         castCaptionsButton.disabled =
           !media || tracks.length === 0 || captionsPending;
-        if (castCaptionsLabel)
-          castCaptionsLabel.textContent = `Captions: ${enabled ? "On" : "Off"}`;
+        updateCaptionsButtonLabel(enabled);
         castCaptionsButton.setAttribute("aria-pressed", String(enabled));
         return;
       }
       const tracks = captionTracks();
       const enabled = tracks.some((track) => track.mode === "showing");
       castCaptionsButton.disabled = !captionsReady || tracks.length === 0;
-      if (castCaptionsLabel)
-        castCaptionsLabel.textContent = `Captions: ${enabled ? "On" : "Off"}`;
+      updateCaptionsButtonLabel(enabled);
       castCaptionsButton.setAttribute("aria-pressed", String(enabled));
     };
     const updateCastControls = () => {
@@ -1451,6 +1500,8 @@
       restorePip();
       flushOnExit();
       disposed = true;
+      clearStatusFadeTimers();
+      statusObserver.disconnect();
       localPlaySequence += 1;
       localPlayPending = false;
       updatePlaybackButton();
