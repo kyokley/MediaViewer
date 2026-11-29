@@ -33,6 +33,8 @@
     const playerTools = playerCard?.querySelector?.(".b2-player-tools");
     const playerFrame = video.parentNode;
     const pipButton = document.getElementById("picture-in-picture");
+    const seekBackButton = document.getElementById("seek-back");
+    const seekForwardButton = document.getElementById("seek-forward");
     const pipTimeline = document.getElementById("pip-timeline");
     const pipTimelineLabel = pipTimeline?.closest(".b2-pip-timeline");
     const pipCurrentTime = document.getElementById("pip-current-time");
@@ -43,6 +45,7 @@
     const pipVolumeLabel = pipVolume?.closest(".b2-pip-volume");
     const pipApi = window.documentPictureInPicture;
     let pipWindow = null;
+    let pipKeyboardDocument = null;
     let pipPlaceholder = null;
     let pipToolsPlaceholder = null;
     let pipTimelinePlaceholder = null;
@@ -71,6 +74,8 @@
     };
     const restorePip = () => {
       if (!pipPlaceholder) return;
+      pipKeyboardDocument?.removeEventListener("keydown", handleSeekKeydown);
+      pipKeyboardDocument = null;
       hidePipHoverTime();
       pipPlaceholder.parentNode?.insertBefore(playerCard, pipPlaceholder);
       pipPlaceholder.remove();
@@ -128,6 +133,8 @@
         pipPlaceholder = document.createComment("B2 player location");
         playerCard.parentNode.insertBefore(pipPlaceholder, playerCard);
         doc.body.append(playerCard);
+        doc.addEventListener("keydown", handleSeekKeydown);
+        pipKeyboardDocument = doc;
         if (playerTools) {
           pipToolsPlaceholder = document.createComment("B2 player controls location");
           playerTools.parentNode.insertBefore(pipToolsPlaceholder, playerTools);
@@ -1394,25 +1401,36 @@
         fail();
       }
     }
-    listen(document.getElementById("seek-back"), "click", () => {
+    const seekBy = (delta) => {
       if (!alive()) return;
       if (castRemoteActive) {
-        seekRemote(-10);
+        seekRemote(delta);
         return;
       }
-      video.currentTime = Math.max(0, video.currentTime - 10);
-    });
-    listen(document.getElementById("seek-forward"), "click", () => {
-      if (!alive()) return;
-      if (castRemoteActive) {
-        seekRemote(10);
+      video.currentTime = delta < 0
+        ? Math.max(0, video.currentTime + delta)
+        : Math.min(video.duration || Infinity, video.currentTime + delta);
+    };
+    const handleSeekKeydown = (event) => {
+      if (!alive() || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey)
         return;
+      const key = event.key;
+      if (key !== "ArrowLeft" && key !== "ArrowRight") return;
+      const seekButton = key === "ArrowLeft" ? seekBackButton : seekForwardButton;
+      if (seekButton?.disabled) return;
+      let target = event.target;
+      while (target) {
+        const tagName = String(target.tagName || "").toUpperCase();
+        if (target.isContentEditable || tagName === "INPUT" || tagName === "SELECT" || tagName === "TEXTAREA")
+          return;
+        target = target.parentElement;
       }
-      video.currentTime = Math.min(
-        video.duration || Infinity,
-        video.currentTime + 10,
-      );
-    });
+      event.preventDefault();
+      seekBy(key === "ArrowLeft" ? -10 : 10);
+    };
+    listen(document, "keydown", handleSeekKeydown);
+    listen(seekBackButton, "click", () => seekBy(-10));
+    listen(seekForwardButton, "click", () => seekBy(10));
     function seekRemote(delta) {
       const media = getRemoteMedia();
       const sdkMedia = window.chrome?.cast?.media;

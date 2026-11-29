@@ -269,7 +269,7 @@ function createPlayer(fetcher = async () => ({ ok: true, json: async () => ({ of
     const originalTimelineNextSibling = timelineLabel.nextSibling;
     const originalVolumeNextSibling = volumeLabel.nextSibling;
     const pipWindow = configPatch.pipWindow || {
-        document: { documentElement: createNode("html"), body: createNode("body"), head: createNode("head"), styleSheets: [], createElement(tag) { return createNode(tag); } },
+        document: Object.assign(createNode("document"), { documentElement: createNode("html"), body: createNode("body"), head: createNode("head"), styleSheets: [], createElement(tag) { return createNode(tag); } }),
         listeners: {}, addEventListener(type, fn) { this.listeners[type] = fn; },
         closeCalls: 0, close() { this.closeCalls += 1; },
     };
@@ -413,7 +413,7 @@ test("Document Picture-in-Picture custom controls and stylesheet hooks exist", (
 test("Document Picture-in-Picture moves the existing player and restores it on close or pagehide", async () => {
     assert.match(template, /<button\b[^>]*id="picture-in-picture"/);
     const pipWindow = {
-        document: { documentElement: createNode("html"), body: createNode("body"), head: createNode("head"), createElement(tag) { return createNode(tag); } },
+        document: Object.assign(createNode("document"), { documentElement: createNode("html"), body: createNode("body"), head: createNode("head"), createElement(tag) { return createNode(tag); } }),
         listeners: {}, addEventListener(type, fn) { this.listeners[type] = fn; },
         closeCalls: 0, close() { this.closeCalls += 1; },
     };
@@ -578,6 +578,86 @@ test("Document Picture-in-Picture moves the existing player and restores it on c
     assert.equal(player.volumeLabel.parentNode, player.transportControls);
     assert.equal(player.volumeLabel.nextSibling, player.originalVolumeNextSibling);
     assert.equal(player.video.controls, true);
+});
+
+test("left and right arrows seek ten seconds in the main player and Document PiP", async () => {
+    const pipWindow = {
+        document: Object.assign(createNode("document"), { documentElement: createNode("html"), body: createNode("body"), head: createNode("head"), styleSheets: [], createElement(tag) { return createNode(tag); } }),
+        listeners: {}, addEventListener(type, fn) { this.listeners[type] = fn; },
+        closeCalls: 0, close() { this.closeCalls += 1; },
+    };
+    const player = createPlayer(async () => media(), {
+        testMediaFetch: true,
+        documentPictureInPicture: { requestWindow: () => Promise.resolve(pipWindow) },
+    });
+    const keyboardEvent = (key, options = {}) => ({
+        key, target: options.target || player.video,
+        ...options,
+        prevented: false,
+        preventDefault() { this.prevented = true; },
+    });
+    const mainKeydown = (event) => player.documentListeners.keydown?.(event);
+
+    player.video.currentTime = 50;
+    const backward = keyboardEvent("ArrowLeft");
+    mainKeydown(backward);
+    assert.equal(player.video.currentTime, 40);
+    assert.equal(backward.prevented, true);
+    const forward = keyboardEvent("ArrowRight");
+    mainKeydown(forward);
+    assert.equal(player.video.currentTime, 50);
+    assert.equal(forward.prevented, true);
+
+    player.video.currentTime = 5;
+    mainKeydown(keyboardEvent("ArrowLeft"));
+    assert.equal(player.video.currentTime, 0, "backward seek is bounded at zero");
+    player.video.currentTime = 95;
+    mainKeydown(keyboardEvent("ArrowRight"));
+    assert.equal(player.video.currentTime, 100, "forward seek is bounded at duration");
+
+    player.video.currentTime = 50;
+    await player.elements["picture-in-picture"].click();
+    await tick();
+    const pipKeydown = (event) => pipWindow.document.listeners.keydown?.(event);
+    const originalGetElementById = player.context.document.getElementById;
+    player.context.document.getElementById = (id) =>
+        id === "seek-back" || id === "seek-forward" ? null : originalGetElementById(id);
+    player.elements["seek-back"].disabled = true;
+    const unavailablePipSeek = keyboardEvent("ArrowLeft");
+    pipKeydown(unavailablePipSeek);
+    assert.equal(player.video.currentTime, 50, "disabled PiP seek does not change playback time");
+    assert.equal(unavailablePipSeek.prevented, false, "disabled PiP seek preserves native key behavior");
+    player.elements["seek-back"].disabled = false;
+    const pipBackward = keyboardEvent("ArrowLeft");
+    pipKeydown(pipBackward);
+    assert.equal(player.video.currentTime, 40, "PiP supports backward seek");
+    const pipForward = keyboardEvent("ArrowRight");
+    pipKeydown(pipForward);
+    assert.equal(player.video.currentTime, 50, "PiP supports forward seek");
+    assert.equal(pipBackward.prevented, true);
+    assert.equal(pipForward.prevented, true);
+
+    const ignored = [
+        keyboardEvent("ArrowLeft", { defaultPrevented: true }),
+        keyboardEvent("ArrowLeft", { ctrlKey: true }),
+        keyboardEvent("ArrowRight", { target: { tagName: "INPUT" } }),
+        keyboardEvent("ArrowRight", { target: { tagName: "TEXTAREA" } }),
+        keyboardEvent("ArrowRight", { target: { tagName: "SELECT" } }),
+        keyboardEvent("ArrowRight", { target: { isContentEditable: true } }),
+        keyboardEvent("x"),
+    ];
+    for (const event of ignored) {
+        const before = player.video.currentTime;
+        pipKeydown(event);
+        assert.equal(player.video.currentTime, before);
+        assert.equal(event.prevented, false);
+    }
+
+    pipWindow.listeners.pagehide();
+    assert.equal(typeof pipWindow.document.listeners.keydown, "undefined", "PiP listener is removed on restoration");
+    player.context.document.getElementById = originalGetElementById;
+    player.context.window.MediaViewerPlayer.dispose();
+    assert.equal(typeof player.documentListeners.keydown, "undefined", "main listener is removed on disposal");
 });
 
 test("Document Picture-in-Picture is hidden without API and tolerates rejection and rapid clicks", async () => {
@@ -1739,12 +1819,16 @@ test("Cast seek handles unknown duration and ignores nonfinite receiver time", a
     cast.context.sessionListener({ sessionState: "SESSION_STARTED" });
     await tick();
     const remote = cast.session.getMediaSession();
+    const keyboardEvent = { key: "ArrowRight", target: player.video, preventDefault() { this.prevented = true; } };
+    player.documentListeners.keydown(keyboardEvent);
+    assert.equal(remote.seekCalls[0].currentTime, 10, "keyboard seek uses the receiver seek helper");
+    assert.equal(keyboardEvent.prevented, true);
     player.elements["seek-back"].click();
     player.elements["seek-forward"].click();
-    assert.deepEqual(remote.seekCalls.map((request) => request.currentTime), [0, 10]);
+    assert.deepEqual(remote.seekCalls.map((request) => request.currentTime), [10, 0, 10]);
     remote.getEstimatedTime = () => Infinity;
     player.elements["seek-forward"].click();
-    assert.equal(remote.seekCalls.length, 2);
+    assert.equal(remote.seekCalls.length, 3);
 });
 
 test("Cast seek stays unavailable without ready matching media or receiver seek support", async () => {
@@ -1759,6 +1843,10 @@ test("Cast seek stays unavailable without ready matching media or receiver seek 
     assert.equal(player.elements["seek-back"].disabled, true);
     player.elements["seek-back"].click();
     assert.equal(cast.session.getMediaSession().seekCalls, undefined);
+    const unavailableShortcut = { key: "ArrowLeft", target: player.video, preventDefault() { this.prevented = true; } };
+    player.documentListeners.keydown(unavailableShortcut);
+    assert.equal(cast.session.getMediaSession().seekCalls, undefined, "unavailable receiver seek is ignored");
+    assert.equal(unavailableShortcut.prevented, undefined, "unavailable seek does not suppress native behavior");
 });
 
 test("Cast attaches receiver media after late source load and after media-alive transitions", async () => {
