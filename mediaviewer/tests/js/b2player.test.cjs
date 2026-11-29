@@ -1208,6 +1208,14 @@ test("shared wireless control shows its icon and cast label", () => {
     assert.doesNotMatch(template, /google-cast-launcher|id="airplay-video"/);
 });
 
+test("native Cast controls are hidden while wireless playback remains available", () => {
+    const video = template.match(/<video\b[^>]*id="b2-video"[^>]*>/);
+    assert(video);
+    assert.match(video[0], /\scontrols(?:\s|>)/);
+    assert.match(video[0], /\scontrolslist="[^"]*\bnoremoteplayback\b[^"]*"/);
+    assert.doesNotMatch(video[0], /\sdisableRemotePlayback(?:\s|=|>)/);
+});
+
 test("Captions toggle is accessible, always visible, and initially unavailable", () => {
     const button = template.match(/<button\b[^>]*id="cast-captions-toggle"[^>]*>([\s\S]*?)<\/button>/);
     assert(button);
