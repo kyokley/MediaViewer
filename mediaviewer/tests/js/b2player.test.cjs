@@ -405,6 +405,8 @@ test("loading status has a reduced-motion-aware CSS animation", () => {
 test("Document Picture-in-Picture custom controls and stylesheet hooks exist", () => {
     assert.match(styles, /\.b2-pip-document/);
     assert.match(styles, /\.b2-player-card-pip/);
+    assert.match(styles, /\.b2-player-tools:has\(:focus-visible\)/);
+    assert.doesNotMatch(styles, /\.b2-player-tools:focus-within/);
     assert.match(template, /id="pip-timeline" type="range"/);
     assert.match(template, /id="pip-mute"[^>]*hidden/);
     assert.match(template, /id="pip-volume"[^>]*type="range"/);

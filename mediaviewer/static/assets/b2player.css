@@ -79,7 +79,7 @@ body.b2-pip-document {
 }
 
 .b2-pip-document:hover .b2-player-tools,
-.b2-pip-document .b2-player-tools:focus-within {
+.b2-pip-document .b2-player-tools:has(:focus-visible) {
     opacity: 1;
     pointer-events: auto;
 }
