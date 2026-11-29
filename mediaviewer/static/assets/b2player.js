@@ -65,13 +65,13 @@
     const updatePipButton = (inPip) => {
       if (!pipButton) return;
       const label = inPip
-        ? "Return player to page"
-        : "Enter picture-in-picture";
+        ? "Return Player to Page"
+        : "Enter Picture-in-Picture";
       pipButton.setAttribute("aria-label", label);
       pipButton.setAttribute("title", label);
       pipButton.setAttribute("aria-pressed", String(inPip));
       const text = pipButton.querySelector(".b2-control-text");
-      if (text) text.textContent = inPip ? "Return to page" : "pop out";
+      if (text) text.textContent = inPip ? "Return to Page" : "Pop Out";
     };
     const restorePip = () => {
       if (!pipPlaceholder) return;
@@ -335,7 +335,7 @@
       if (!pipMuteButton) return;
       const muted = video.muted || video.volume === 0;
       pipMuteButton.disabled = castRemoteActive;
-      const label = muted ? "Unmute video" : "Mute video";
+      const label = muted ? "Unmute Video" : "Mute Video";
       const text = pipMuteButton.querySelector(".b2-control-text");
       if (text) text.textContent = muted ? "Unmute" : "Mute";
       pipMuteButton.setAttribute("aria-label", label);
@@ -545,7 +545,7 @@
     const updateCaptionsButtonLabel = (enabled) => {
       const text = castCaptionsLabel?.querySelector(".b2-control-text");
       if (text) text.textContent = `Captions: ${enabled ? "On" : "Off"}`;
-      const label = enabled ? "Turn captions off" : "Turn captions on";
+      const label = enabled ? "Turn Captions Off" : "Turn Captions On";
       castCaptionsButton?.setAttribute("aria-label", label);
       castCaptionsButton?.setAttribute("title", label);
       castCaptionsButton?.classList.toggle("active", enabled);
@@ -578,23 +578,23 @@
     const updateWirelessButton = () => {
       if (!castButton) return;
       const route = getWirelessRoute();
-      let accessibleLabel = "Choose playback device";
+      let accessibleLabel = "Choose Playback Device";
       let connected = false;
       if (route === "cast") {
         connected =
           castState === window.cast?.framework?.CastState?.CONNECTED ||
           Boolean(castContext?.getCurrentSession?.());
-        accessibleLabel = connected ? "Chromecast connected" : "Cast video";
+        accessibleLabel = connected ? "Chromecast Connected" : "Cast Video";
       } else if (route === "airplay") {
         connected = isAirplayActive();
-        accessibleLabel = connected ? "AirPlay connected" : "AirPlay video";
+        accessibleLabel = connected ? "AirPlay Connected" : "AirPlay Video";
       }
       if (castButtonLabel) {
         const icon =
           route === "airplay"
             ? '<svg class="b2-airplay-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="3" width="18" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="2"></rect><path d="M12 14 3 23h18z" fill="currentColor"></path></svg>'
             : '<svg class="b2-chromecast-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="9" y="3" width="12" height="12" rx="1.5" fill="none" stroke="currentColor" stroke-width="2"></rect><path d="M3 14a9 9 0 0 1 9 9M3 19a4 4 0 0 1 4 4" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="2"></path><circle cx="3" cy="23" r="1" fill="currentColor"></circle></svg>';
-        castButtonLabel.innerHTML = `<span class="b2-control-text">cast</span> ${icon}`;
+        castButtonLabel.innerHTML = `<span class="b2-control-text">Cast</span> ${icon}`;
       }
       castButton.setAttribute("aria-label", accessibleLabel);
       castButton.setAttribute("title", accessibleLabel);
@@ -611,11 +611,11 @@
       playPauseLabel.innerHTML = `<i class="bi-${icon}-fill" aria-hidden="true"></i> <span class="b2-control-text">${label}</span>`;
       playPauseButton.setAttribute(
         "title",
-        playing ? "Pause video" : "Play video",
+        playing ? "Pause Video" : "Play Video",
       );
       playPauseButton.setAttribute(
         "aria-label",
-        playing ? "Pause video" : "Play video",
+        playing ? "Pause Video" : "Play Video",
       );
       playPauseButton.setAttribute("aria-pressed", String(playing));
       playPauseButton.classList.toggle("active", playing);
@@ -1049,7 +1049,7 @@
     const bingeButtonLabel = bingeButton?.querySelector(".b2-control-label");
     const updateBingeButton = () => {
       if (!bingeButton || !bingeButtonLabel) return;
-      bingeButtonLabel.textContent = `Binge mode: ${bingeEnabled ? "On" : "Off"}`;
+      bingeButtonLabel.textContent = `Binge Mode: ${bingeEnabled ? "On" : "Off"}`;
       bingeButton.setAttribute("aria-pressed", String(bingeEnabled));
       bingeButton.classList.toggle("btn-success", bingeEnabled);
       bingeButton.classList.toggle("btn-danger", !bingeEnabled);
