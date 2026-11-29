@@ -137,6 +137,10 @@ body.b2-pip-document {
     display: flex;
 }
 
+.b2-pip-document .b2-option-controls {
+    margin-inline-start: auto;
+}
+
 .b2-pip-document .b2-transport-controls #start-over {
     display: none;
 }
@@ -180,7 +184,7 @@ body.b2-pip-document {
 
 .b2-pip-document #pip-mute { display: inline-grid; }
 
-.b2-pip-document .b2-control-group:not(.b2-transport-controls) > button:not(#cast-captions-toggle):not(#picture-in-picture) {
+.b2-pip-document .b2-control-group:not(.b2-transport-controls) > button:not(#pip-mute):not(#cast-captions-toggle):not(#picture-in-picture) {
     display: none;
 }
 
@@ -277,10 +281,6 @@ body.b2-pip-document {
     flex: 0 0 max-content;
     width: max-content;
     min-width: max-content;
-}
-
-.b2-transport-controls #play-pause {
-    min-height: 2.75rem;
 }
 
 .b2-control-label,
