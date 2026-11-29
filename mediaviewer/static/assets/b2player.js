@@ -1486,6 +1486,8 @@
       const key = event.key;
       const isSpace = key === " ";
       if (!isSpace && key !== "ArrowLeft" && key !== "ArrowRight") return;
+      // Focused native controls already toggle playback on Space.
+      if (isSpace && event.target === video && video.controls) return;
       const controlButton = isSpace
         ? playPauseButton
         : key === "ArrowLeft"

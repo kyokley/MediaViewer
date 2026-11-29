@@ -694,17 +694,18 @@ test("spacebar toggles playback in the main player and Document PiP without over
     for (const inPip of [false, true]) {
         if (inPip) await player.elements["picture-in-picture"].click();
         const keydown = inPip ? pipWindow.document.listeners.keydown : player.documentListeners.keydown;
-        const play = spacebarEvent(player.video);
+        const target = inPip ? player.video : player.context.document.body;
+        const play = spacebarEvent(target);
         keydown(play);
         await tick();
         assert.equal(player.video.paused, false, "spacebar starts playback");
         assert.equal(play.prevented, true, "spacebar prevents native toggling and page scrolling");
-        const repeat = spacebarEvent(player.video, { repeat: true });
+        const repeat = spacebarEvent(target, { repeat: true });
         keydown(repeat);
         await tick();
         assert.equal(player.video.paused, false, "holding spacebar does not repeatedly toggle");
         assert.equal(repeat.prevented, true, "holding spacebar does not scroll the page");
-        const pause = spacebarEvent(player.video);
+        const pause = spacebarEvent(target);
         keydown(pause);
         assert.equal(player.video.paused, true, "spacebar pauses playback");
         assert.equal(pause.prevented, true);
@@ -719,7 +720,7 @@ test("spacebar toggles playback in the main player and Document PiP without over
             { target: { tagName: "SPAN", parentElement: { isContentEditable: true } } },
         ];
         for (const options of ignored) {
-            const event = spacebarEvent(player.video, options);
+            const event = spacebarEvent(target, options);
             keydown(event);
             await tick();
             assert.equal(player.video.paused, true, "typing and native focused controls retain spacebar behavior");
@@ -728,11 +729,33 @@ test("spacebar toggles playback in the main player and Document PiP without over
     }
     pipWindow.listeners.pagehide();
     assert.equal(pipWindow.document.listeners.keydown, undefined);
-    player.documentListeners.keydown(spacebarEvent(player.video));
+    player.documentListeners.keydown(spacebarEvent(player.context.document.body));
     await tick();
     assert.equal(player.video.paused, false, "main-page shortcut survives PiP restoration");
     player.context.window.MediaViewerPlayer.dispose();
     assert.equal(player.documentListeners.keydown, undefined);
+});
+
+test("spacebar leaves a focused video's native controls to the browser", async () => {
+    const player = createPlayer(async () => media(), { testMediaFetch: true });
+    await tick();
+    player.video.dispatch("loadedmetadata");
+    await tick();
+    for (const paused of [false, true]) {
+        player.video.paused = paused;
+        const event = spacebarEvent(player.video);
+        player.documentListeners.keydown(event);
+        await tick();
+        assert.equal(player.video.paused, paused, "custom shortcut does not duplicate the browser's toggle");
+        assert.equal(event.prevented, false, "native video keyboard behavior remains available");
+    }
+    assert.equal(player.video.playCalls || 0, 0);
+    player.video.controls = false;
+    const custom = spacebarEvent(player.video);
+    player.documentListeners.keydown(custom);
+    await tick();
+    assert.equal(player.video.paused, false, "focused video without native controls uses the custom shortcut");
+    assert.equal(custom.prevented, true);
 });
 
 test("spacebar routes playback to Chromecast and respects pending commands", async () => {
