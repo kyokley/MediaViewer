@@ -409,7 +409,7 @@ test("Document Picture-in-Picture custom controls and stylesheet hooks exist", (
     assert.match(styles, /\.b2-player-tools:has\(:focus-visible\)/);
     assert.match(styles, /\.b2-pip-document \.b2-pip-timeline\s*\{[^}]*inset:\s*auto \.5rem 3\.25rem/);
     assert.doesNotMatch(styles, /\.b2-player-tools:focus-within/);
-    assert.match(template, /id="pip-timeline" type="range"/);
+    assert.match(template, /id="pip-timeline"\s+type="range"/);
     assert.match(template, /id="pip-mute"[^>]*hidden/);
     assert.match(template, /id="pip-volume"[^>]*type="range"/);
 });

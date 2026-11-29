@@ -51,9 +51,8 @@
     let pipTimelinePlaceholder = null;
     let pipHoverClientX = null;
     let previousVideoControls = video.controls;
-    let lastNonzeroVolume = Number.isFinite(video.volume) && video.volume > 0
-      ? video.volume
-      : 1;
+    let lastNonzeroVolume =
+      Number.isFinite(video.volume) && video.volume > 0 ? video.volume : 1;
     let pipRequestPending = false;
     const hidePipHoverTime = () => {
       pipHoverClientX = null;
@@ -65,7 +64,9 @@
     if (pipSupported) video.disablePictureInPicture = true;
     const updatePipButton = (inPip) => {
       if (!pipButton) return;
-      const label = inPip ? "Return player to page" : "Enter picture-in-picture";
+      const label = inPip
+        ? "Return player to page"
+        : "Enter picture-in-picture";
       pipButton.setAttribute("aria-label", label);
       pipButton.setAttribute("title", label);
       pipButton.setAttribute("aria-pressed", String(inPip));
@@ -81,12 +82,18 @@
       pipPlaceholder.remove();
       pipPlaceholder = null;
       if (pipToolsPlaceholder) {
-        pipToolsPlaceholder.parentNode?.insertBefore(playerTools, pipToolsPlaceholder);
+        pipToolsPlaceholder.parentNode?.insertBefore(
+          playerTools,
+          pipToolsPlaceholder,
+        );
         pipToolsPlaceholder.remove();
         pipToolsPlaceholder = null;
       }
       if (pipTimelinePlaceholder) {
-        pipTimelinePlaceholder.parentNode?.insertBefore(pipTimelineLabel, pipTimelinePlaceholder);
+        pipTimelinePlaceholder.parentNode?.insertBefore(
+          pipTimelineLabel,
+          pipTimelinePlaceholder,
+        );
         pipTimelinePlaceholder.remove();
         pipTimelinePlaceholder = null;
       }
@@ -109,7 +116,10 @@
       let nextWindow;
       try {
         nextWindow = await pipApi.requestWindow({ width: 480, height: 420 });
-        if (!alive()) { nextWindow.close(); return; }
+        if (!alive()) {
+          nextWindow.close();
+          return;
+        }
         pipWindow = nextWindow;
         const doc = nextWindow.document;
         doc.title = document.title;
@@ -122,8 +132,14 @@
         doc.head.append(base);
         const referrer = document.querySelector('meta[name="referrer"]');
         if (referrer) doc.head.append(referrer.cloneNode(true));
-        for (const node of document.head.querySelectorAll('link[rel="stylesheet"], style')) {
-          try { doc.head.append(node.cloneNode(true)); } catch (_) { /* stylesheet may be cross-origin */ }
+        for (const node of document.head.querySelectorAll(
+          'link[rel="stylesheet"], style',
+        )) {
+          try {
+            doc.head.append(node.cloneNode(true));
+          } catch (_) {
+            /* stylesheet may be cross-origin */
+          }
         }
         const bodyStyle = getComputedStyle(document.body);
         doc.body.style.margin = "0";
@@ -136,13 +152,23 @@
         doc.addEventListener("keydown", handleSeekKeydown);
         pipKeyboardDocument = doc;
         if (playerTools) {
-          pipToolsPlaceholder = document.createComment("B2 player controls location");
+          pipToolsPlaceholder = document.createComment(
+            "B2 player controls location",
+          );
           playerTools.parentNode.insertBefore(pipToolsPlaceholder, playerTools);
           playerFrame.append(playerTools);
           if (pipTimelineLabel) {
-            pipTimelinePlaceholder = document.createComment("B2 timeline location");
-            pipTimelineLabel.parentNode.insertBefore(pipTimelinePlaceholder, pipTimelineLabel);
-            playerTools.insertBefore(pipTimelineLabel, playerTools.children[0] || null);
+            pipTimelinePlaceholder = document.createComment(
+              "B2 timeline location",
+            );
+            pipTimelineLabel.parentNode.insertBefore(
+              pipTimelinePlaceholder,
+              pipTimelineLabel,
+            );
+            playerTools.insertBefore(
+              pipTimelineLabel,
+              playerTools.children[0] || null,
+            );
           }
         }
         playerCard.classList.add("b2-player-card-pip");
@@ -157,7 +183,11 @@
         updatePipButton(true);
         nextWindow.addEventListener("pagehide", restorePip, { once: true });
       } catch (_) {
-        try { nextWindow?.close(); } catch (_) { /* window may already be closed */ }
+        try {
+          nextWindow?.close();
+        } catch (_) {
+          /* window may already be closed */
+        }
         restorePip();
         if (alive()) setStatus("Could not open picture-in-picture");
       } finally {
@@ -219,9 +249,14 @@
     };
     const updatePipHoverTime = (clientX = pipHoverClientX) => {
       const duration = video.duration;
-      if (!pipHoverTime || !pipTimeline || clientX === null
-          || !Number.isFinite(duration) || duration <= 0
-          || !pipTimeline.ownerDocument.body.classList.contains("b2-pip-document")) {
+      if (
+        !pipHoverTime ||
+        !pipTimeline ||
+        clientX === null ||
+        !Number.isFinite(duration) ||
+        duration <= 0 ||
+        !pipTimeline.ownerDocument.body.classList.contains("b2-pip-document")
+      ) {
         hidePipHoverTime();
         return;
       }
@@ -236,23 +271,35 @@
           : "::-webkit-slider-thumb",
       );
       const computedThumbWidth = Number.parseFloat(rangeStyle.width);
-      const thumbWidth = Number.isFinite(computedThumbWidth)
-          && computedThumbWidth > 0 && computedThumbWidth < inputRect.width / 2
-        ? computedThumbWidth
-        : Math.min(16, inputRect.width / 2);
-      const start = inputRect.left + Number.parseFloat(inputStyle.borderLeftWidth || "0")
-        + Number.parseFloat(inputStyle.paddingLeft || "0") + thumbWidth / 2;
-      const end = inputRect.right - Number.parseFloat(inputStyle.borderRightWidth || "0")
-        - Number.parseFloat(inputStyle.paddingRight || "0") - thumbWidth / 2;
-      const progress = end > start
-        ? Math.max(0, Math.min(1, (clientX - start) / (end - start)))
-        : 0;
+      const thumbWidth =
+        Number.isFinite(computedThumbWidth) &&
+        computedThumbWidth > 0 &&
+        computedThumbWidth < inputRect.width / 2
+          ? computedThumbWidth
+          : Math.min(16, inputRect.width / 2);
+      const start =
+        inputRect.left +
+        Number.parseFloat(inputStyle.borderLeftWidth || "0") +
+        Number.parseFloat(inputStyle.paddingLeft || "0") +
+        thumbWidth / 2;
+      const end =
+        inputRect.right -
+        Number.parseFloat(inputStyle.borderRightWidth || "0") -
+        Number.parseFloat(inputStyle.paddingRight || "0") -
+        thumbWidth / 2;
+      const progress =
+        end > start
+          ? Math.max(0, Math.min(1, (clientX - start) / (end - start)))
+          : 0;
       pipHoverClientX = clientX;
       pipHoverTime.textContent = formatPlayerTime(duration * progress);
       pipHoverTime.hidden = false;
       const tooltipWidth = pipHoverTime.getBoundingClientRect().width;
       const halfTooltip = tooltipWidth / 2;
-      const tooltipX = Math.max(halfTooltip, Math.min(rect.width - halfTooltip, clientX - rect.left));
+      const tooltipX = Math.max(
+        halfTooltip,
+        Math.min(rect.width - halfTooltip, clientX - rect.left),
+      );
       pipHoverTime.style.left = `${tooltipX}px`;
     };
     const updatePipTimeline = () => {
@@ -262,14 +309,21 @@
       pipTimeline.disabled = castRemoteActive || !usableDuration;
       pipTimeline.max = usableDuration ? String(duration) : "0";
       const currentTime = Number.isFinite(video.currentTime)
-        ? Math.max(0, usableDuration ? Math.min(duration, video.currentTime) : video.currentTime)
+        ? Math.max(
+            0,
+            usableDuration
+              ? Math.min(duration, video.currentTime)
+              : video.currentTime,
+          )
         : 0;
       pipTimeline.value = usableDuration ? String(currentTime) : "0";
-      if (pipCurrentTime) pipCurrentTime.textContent = formatPlayerTime(currentTime);
+      if (pipCurrentTime)
+        pipCurrentTime.textContent = formatPlayerTime(currentTime);
       if (pipDuration)
-        pipDuration.textContent = Number.isFinite(duration) && duration >= 0
-          ? formatPlayerTime(duration)
-          : "--:--";
+        pipDuration.textContent =
+          Number.isFinite(duration) && duration >= 0
+            ? formatPlayerTime(duration)
+            : "--:--";
       if (!usableDuration) hidePipHoverTime();
       else if (pipHoverClientX !== null) updatePipHoverTime();
     };
@@ -296,7 +350,13 @@
     listen(pipTimeline, "input", () => {
       const duration = video.duration;
       const requestedTime = Number(pipTimeline.value);
-      if (alive() && !castRemoteActive && Number.isFinite(duration) && duration > 0 && Number.isFinite(requestedTime))
+      if (
+        alive() &&
+        !castRemoteActive &&
+        Number.isFinite(duration) &&
+        duration > 0 &&
+        Number.isFinite(requestedTime)
+      )
         video.currentTime = Math.min(duration, Math.max(0, requestedTime));
       updatePipTimeline();
     });
@@ -1407,21 +1467,35 @@
         seekRemote(delta);
         return;
       }
-      video.currentTime = delta < 0
-        ? Math.max(0, video.currentTime + delta)
-        : Math.min(video.duration || Infinity, video.currentTime + delta);
+      video.currentTime =
+        delta < 0
+          ? Math.max(0, video.currentTime + delta)
+          : Math.min(video.duration || Infinity, video.currentTime + delta);
     };
     const handleSeekKeydown = (event) => {
-      if (!alive() || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey)
+      if (
+        !alive() ||
+        event.defaultPrevented ||
+        event.altKey ||
+        event.ctrlKey ||
+        event.metaKey ||
+        event.shiftKey
+      )
         return;
       const key = event.key;
       if (key !== "ArrowLeft" && key !== "ArrowRight") return;
-      const seekButton = key === "ArrowLeft" ? seekBackButton : seekForwardButton;
+      const seekButton =
+        key === "ArrowLeft" ? seekBackButton : seekForwardButton;
       if (seekButton?.disabled) return;
       let target = event.target;
       while (target) {
         const tagName = String(target.tagName || "").toUpperCase();
-        if (target.isContentEditable || tagName === "INPUT" || tagName === "SELECT" || tagName === "TEXTAREA")
+        if (
+          target.isContentEditable ||
+          tagName === "INPUT" ||
+          tagName === "SELECT" ||
+          tagName === "TEXTAREA"
+        )
           return;
         target = target.parentElement;
       }
