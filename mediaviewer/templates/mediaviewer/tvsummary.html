@@ -5,12 +5,13 @@
     <nav aria-label="breadcrumb">
         <ol class="breadcrumb">
             <li class="breadcrumb-item">
-                <a href="/mediaviewer/">Home</a>
+                <a class="breadcrumb-link" href="/mediaviewer/">Home</a>
             </li>
-            <li class="breadcrumb-item active">TV Shows</li>
+            <li class="breadcrumb-divider"></li>
+            <li class="breadcrumb-item"><span class="breadcrumb-link active" aria-current="page">TV Shows</span></li>
         </ol>
     </nav>
-    <h1 class="display-5 fw-bold">{{ title }}</h1>
+    <h1 class="fs-4xl fw-bold">{{ title }}</h1>
     <h3>Select from the following TV Shows:</h3>
 {% endblock %}
 {% block main %}

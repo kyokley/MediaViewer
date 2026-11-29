@@ -7,6 +7,7 @@
   var disposedTransition = false;
   var pendingTitle = null;
   var pendingHistoryRequest = null;
+  var uiReady = false;
   var epoch = window.__mediaViewerPageEpoch || 0;
   var pagePath =
     /^\/mediaviewer\/(?:|movies\/|movies\/genre\/\d+\/|moviedetail\/\d+\/|tvshows\/|tvshows\/summary\/|tvshows\/genre\/\d+\/|tvshows\/\d+\/|tvdetail\/\d+\/|collection\/\d+\/|settings\/|requests\/|b2player\/[0-9A-Za-z]+\/)$/;
@@ -72,20 +73,7 @@
   }
   function hideOutgoingModals() {
     var current = root();
-    var Modal = window.bootstrap && window.bootstrap.Modal;
-    if (!current || !Modal) return;
-    current.querySelectorAll(".modal.show").forEach(function (element) {
-      var instance = Modal.getInstance(element);
-      if (!instance) return;
-      // Bootstrap hide() and backdrop cleanup are transition-delayed for .fade modals.
-      // Make both callbacks synchronous so they restore body lock before HTMX removes root.
-      element.classList.remove("fade");
-      if (instance._backdrop && instance._backdrop._config) {
-        instance._backdrop._config.isAnimated = false;
-      }
-      instance.hide();
-      instance.dispose();
-    });
+    if (current && window.MediaViewerUI) window.MediaViewerUI.dispose(current);
   }
   function dispose() {
     if (disposedTransition) return;
@@ -98,8 +86,7 @@
       window.MediaViewerPlayer.dispose();
     var $ = window.jQuery;
     if (!$) return;
-    $(".carousel.slick-initialized").slick("unslick");
-    $(".img-preview, .skip-btn").popover("dispose");
+    $("#recent-carousel.slick-initialized").slick("unslick");
     if ($.fn.DataTable)
       $(".dataTable").each(function () {
         if ($.fn.DataTable.isDataTable(this)) $(this).DataTable().destroy();
@@ -145,7 +132,7 @@
   }
   function mount() {
     var current = root();
-    if (!current || !pendingMount) return;
+    if (!current || !pendingMount || !uiReady) return;
     pendingMount = false;
     disposedTransition = false;
     if (pendingTitle) {
@@ -154,6 +141,7 @@
     }
     applyRootMetadata(current, current);
     if (window.htmx) window.htmx.process(current);
+    if (window.MediaViewerUI) window.MediaViewerUI.configurePopovers(current);
     initializers.splice(0).forEach(function (initialize) {
       initialize();
     });
@@ -192,6 +180,20 @@
       if (typeof callback === "function") initializers.push(callback);
     },
   };
+  if (window.MediaViewerUI && window.MediaViewerUI.ready) {
+    window.MediaViewerUI.ready.then(
+      function () {
+        uiReady = true;
+        mount();
+      },
+      function () {
+        showError("The page UI could not be initialized. Reload and try again.");
+        clearLoading();
+      },
+    );
+  } else {
+    uiReady = true;
+  }
   installAjaxEpochGuard();
   document.addEventListener("htmx:beforeProcessNode", function (event) {
     var node = event.detail.elt;

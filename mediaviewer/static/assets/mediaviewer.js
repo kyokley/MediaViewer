@@ -14,27 +14,36 @@ function pageEpochCurrent(epoch) {
   return epoch === window.__mediaViewerPageEpoch;
 }
 
+var alertMessageHandlers = new WeakMap();
+var closedAlertMessages = new WeakSet();
+
 function bindAlertMessage($) {
-  $(".alert")
-    .off("closed.bs.alert.mediaViewer")
-    .on("closed.bs.alert.mediaViewer", function () {
+  document.querySelectorAll(".alert").forEach(function (alert) {
+    var previous = alertMessageHandlers.get(alert);
+    if (previous) alert.removeEventListener("closed.bs.alert", previous);
+    var handler = function () {
+      if (closedAlertMessages.has(alert)) return;
+      closedAlertMessages.add(alert);
       $.ajax({
         url: "/mediaviewer/ajaxclosemessage/",
         type: "POST",
         dataType: "json",
         data: {
-          messageid: this.id,
+          messageid: alert.id,
           csrfmiddlewaretoken: csrf_token,
         },
         success: function (json) {},
         error: function (xhr, errmsg, err) {},
       });
-    });
+    };
+    alertMessageHandlers.set(alert, handler);
+    alert.addEventListener("closed.bs.alert", handler);
+  });
 }
 
 function preparePage($) {
   bindAlertMessage($);
-  $(".carousel:not(.slick-initialized)").slick({
+  $("#recent-carousel:not(.slick-initialized)").slick({
     adaptiveHeight: false,
     arrows: true,
     autoplay: true,
@@ -97,11 +106,7 @@ function dataTableConfig($, sortOrder, table_data_page, ajax_path) {
       if (window.htmx) {
         window.htmx.process(settings.nTable);
       }
-      sleep(2000).then(() => {
-        if (pageEpochCurrent(drawEpoch)) {
-          configureTooltips($);
-        }
-      });
+      if (pageEpochCurrent(drawEpoch)) configureTooltips($, settings.nTable);
     },
     stateSave: true,
     createdRow: function (row, data, index) {
@@ -192,36 +197,10 @@ function dataTableConfig($, sortOrder, table_data_page, ajax_path) {
   return dt_config;
 }
 
-function configureTooltips($) {
-  options = {
-    animated: true,
-    placement: placePopover,
-    html: true,
-    delay: 200,
-  };
-  $(function () {
-    $(".img-preview").popover("dispose").popover(options);
-    $(".skip-btn").popover("dispose").popover();
-  });
-}
-
-function placePopover(popover_node, trigger_node) {
-  if (!popover_node._element.matches(":hover")) {
-    $(trigger).hide();
-    return "manual";
+function configureTooltips($, root) {
+  if (window.MediaViewerUI) {
+    window.MediaViewerUI.configurePopovers(root || document);
   }
-
-  $(".popover-body").on("click", function () {
-    var popover = popover_node;
-    var trigger = trigger_node;
-    $(this).hide();
-  });
-  $(".popover-body").on("mouseleave", function () {
-    var popover = popover_node;
-    var trigger = trigger_node;
-    $(this).hide();
-  });
-  return "auto";
 }
 
 function prepareTableForRequests($) {
@@ -388,10 +367,10 @@ function prepareAjaxWaiterStatus($, is_staffer) {
     success: function (json) {
       var statusLabel = document.getElementById("waiter-status");
       if (json.status === true) {
-        statusLabel.className = "badge text-bg-success";
+        statusLabel.className = "badge theme-success";
         statusLabel.innerText = "Connected";
       } else {
-        statusLabel.className = "badge text-bg-danger";
+        statusLabel.className = "badge theme-danger";
         if (is_staffer === "false") {
           statusLabel.innerText = "Disconnected";
         } else {

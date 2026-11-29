@@ -5,21 +5,23 @@
     <nav aria-label="breadcrumb">
         <ol class="breadcrumb">
             <li class="breadcrumb-item">
-                <a href="/mediaviewer/">Home</a>
+                <a class="breadcrumb-link" href="/mediaviewer/">Home</a>
             </li>
+            <li class="breadcrumb-divider"></li>
             <li class="breadcrumb-item">
-                <a href="/mediaviewer/tvshows/summary/">TV Shows</a>
+                <a class="breadcrumb-link" href="/mediaviewer/tvshows/summary/">TV Shows</a>
             </li>
-            <li class="breadcrumb-item active">
-                <a href="/mediaviewer/tvshows/{{ mf.tv.id }}/">{{ mf.tv.name }}</a>
+            <li class="breadcrumb-divider"></li>
+            <li class="breadcrumb-item">
+                <a class="breadcrumb-link active" aria-current="page" href="/mediaviewer/tvshows/{{ mf.tv.id }}/">{{ mf.tv.name }}</a>
             </li>
         </ol>
     </nav>
 {% endblock %}
 {% block open_button %}
     {% if can_download and is_b2 or can_download and waiterstatus %}
-        <div class="d-grid gap-2 col-4 mx-auto">
-            <a class='btn btn-info btn-lg btn-block'
+        <div class="d-grid gap-3 col-4 mx-auto">
+            <a class='btn-solid theme-info btn-lg w-100'
                name='download-btn'
                id="{{ mf.id }}"
                target="_blank"
@@ -40,7 +42,7 @@
 {% block episode_nav %}
     {% if previous_link %}
         <div class="col-auto">
-            <a class='btn btn-info'
+            <a class='btn-solid theme-info w-100'
                name='previous-btn'
                id='previous-btn'
                href="{{ previous_link }}"><i class="bi-arrow-left-circle-fill"></i> Previous Episode</a>
@@ -48,7 +50,7 @@
     {% endif %}
     {% if next_link %}
         <div class="col-auto">
-            <a class='btn btn-info'
+            <a class='btn-solid theme-info w-100'
                name='next-btn'
                id='next-btn'
                href="{{ next_link }}"><i class="bi-arrow-right-circle-fill"></i> Next Episode</a>

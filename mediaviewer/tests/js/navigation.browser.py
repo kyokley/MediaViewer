@@ -14,7 +14,10 @@ NAVIGATION = Path(
     os.environ.get("NAVIGATION_JS", ROOT / "mediaviewer/static/assets/navigation.js")
 )
 HTMX = Path(os.environ["HTMX_2_JS"])
-BOOTSTRAP = Path(os.environ["BOOTSTRAP_5_JS"])
+BOOTSTRAP = Path(os.environ["BOOTSTRAP_6_BUNDLE"])
+BOOTSTRAP_ENTRY = Path(
+    os.environ.get("BOOTSTRAP_6_ENTRY", ROOT / "mediaviewer/static/assets/bootstrap6.js")
+)
 posts = []
 reset_post_origins = []
 history_request_started = Event()
@@ -52,12 +55,12 @@ def page(path):
     theme = "light" if path == "one" else "dark"
     modal = ""
     if path == "settings":
-        modal = """<div id="missingEmailModal" class="modal fade" tabindex="-1" aria-hidden="true">
-<div class="modal-dialog"><div class="modal-content"><button id="modal-dismiss" type="button">Close</button></div></div></div>"""
+        modal = """<dialog id="missingEmailModal" class="dialog">
+<button id="modal-dismiss" type="button">Close</button></dialog>"""
     referrer_policy = "no-referrer" if path == "player" else "same-origin"
     video = '<video id="b2-video"></video>' if path == "player" else ""
     return f"""<!doctype html><html><head><meta name="referrer" content="{referrer_policy}"><meta name="htmx-config" content='{{"historyCacheSize":0,"historyRestoreAsHxRequest":false}}'><title>{name} title</title>
-<script src="/bootstrap.js"></script><script src="/htmx.js"></script><script src="/navigation.js"></script>
+<script src="/bootstrap-entry.js" data-bootstrap-src="/bootstrap.js"></script><script src="/htmx.js"></script><script src="/navigation.js"></script>
 <script>
 window.lifecycle = window.lifecycle || [];
 window.sharedAssets = window.sharedAssets || Array.from(document.querySelectorAll('script[src]'));
@@ -83,10 +86,9 @@ MediaViewerNavigation.registerPageInit(() => {{
     const node = document.getElementById('missingEmailModal');
     window.__modalNode = node;
     window.__bodyStyleBeforeModal = document.body.getAttribute('style') || '';
-    window.__modalInstance = bootstrap.Modal.getOrCreateInstance(node);
-    node.addEventListener('shown.bs.modal', () => lifecycle.push('modal-shown:settings'));
-    node.addEventListener('hidden.bs.modal', () => lifecycle.push('modal-hidden:settings'));
-    window.__modalInstance.show();
+    node.addEventListener('shown.bs.dialog', () => lifecycle.push('modal-shown:settings'));
+    node.addEventListener('hidden.bs.dialog', () => lifecycle.push('modal-hidden:settings'));
+    MediaViewerUI.showDialog(node);
   }}
 }});
 </script>
@@ -139,6 +141,8 @@ class Handler(BaseHTTPRequestHandler):
             body, status = NAVIGATION.read_text(), 200
         elif self.path == "/htmx.js":
             body, status = HTMX.read_text(), 200
+        elif self.path == "/bootstrap-entry.js":
+            body, status = BOOTSTRAP_ENTRY.read_text(), 200
         elif self.path == "/bootstrap.js":
             body, status = BOOTSTRAP.read_text(), 200
         else:
@@ -147,7 +151,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header(
             "Content-Type",
             "text/html"
-            if self.path not in ("/navigation.js", "/htmx.js", "/bootstrap.js")
+            if self.path not in ("/navigation.js", "/htmx.js", "/bootstrap.js", "/bootstrap-entry.js")
             else "text/javascript",
         )
         self.end_headers()
@@ -291,9 +295,7 @@ def main():
             page_obj.wait_for_function(
                 "location.pathname==='/mediaviewer/settings/' && lifecycle.includes('modal-shown:settings')"
             )
-            assert page_obj.evaluate("document.body.classList.contains('modal-open')")
-            assert page_obj.locator(".modal-backdrop").count() == 1
-            assert page_obj.evaluate("!!document.body.style.overflow")
+            assert page_obj.evaluate("document.querySelector('#missingEmailModal').open")
             modal_dispose_count = page_obj.evaluate(
                 "lifecycle.filter(x=>x==='dispose:settings').length"
             )
@@ -302,8 +304,7 @@ def main():
                 "!document.querySelector('#navigation-error').hidden"
             )
             assert page_obj.url.endswith("/mediaviewer/settings/")
-            assert page_obj.locator(".modal-backdrop").count() == 1
-            assert page_obj.evaluate("document.body.classList.contains('modal-open')")
+            assert page_obj.evaluate("document.querySelector('#missingEmailModal').open")
             assert (
                 page_obj.evaluate("lifecycle.filter(x=>x==='dispose:settings').length")
                 == modal_dispose_count
@@ -316,27 +317,27 @@ def main():
             assert (
                 page_obj.evaluate("lifecycle.filter(x=>x==='history-load').length") == 1
             )
-            assert page_obj.locator(".modal-backdrop").count() == 0
             assert not page_obj.evaluate(
-                "document.body.classList.contains('modal-open')"
+                "document.documentElement.classList.contains('dialog-open')"
             )
             assert page_obj.evaluate(
                 "document.body.getAttribute('style') || ''"
             ) == page_obj.evaluate("window.__bodyStyleBeforeModal")
             assert page_obj.evaluate(
-                "bootstrap.Modal.getInstance(window.__modalNode) === null"
+                "window.__modalNode.open === false"
             )
             page_obj.locator("#outside-focus").focus()
             assert page_obj.evaluate("document.activeElement.id === 'outside-focus'")
             page_obj.wait_for_timeout(350)
+            # Public dispose closes synchronously without emitting hidden.bs.dialog.
             assert (
                 page_obj.evaluate(
                     "lifecycle.filter(x=>x==='modal-hidden:settings').length"
                 )
-                == 1
+                == 0
             )
             assert page_obj.evaluate(
-                "!document.body.classList.contains('modal-open') && !document.querySelector('.modal-backdrop')"
+                "!document.querySelector('#missingEmailModal')"
             )
             assert not page_errors[modal_page_error_start:], page_errors[
                 modal_page_error_start:

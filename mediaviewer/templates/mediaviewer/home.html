@@ -28,13 +28,13 @@
 {% endblock %}
 {% if not request.htmx or request.htmx.history_restore_request %}
     {% block css %}
-        <link href="{% static "datatables.net-scroller-bs5/css/scroller.bootstrap5.min.css" %}"
+        <link href="{% static "datatables.net-scroller-dt/css/scroller.dataTables.min.css" %}"
               rel="stylesheet">
-        <link href="{% static "datatables.net-buttons-bs5/css/buttons.bootstrap5.min.css" %}"
+        <link href="{% static "datatables.net-buttons-dt/css/buttons.dataTables.min.css" %}"
               rel="stylesheet">
         <link href="{% static "bootstrap-icons/font/bootstrap-icons.css" %}"
               rel="stylesheet">
-        <link href="{% static "datatables.net-bs5/css/dataTables.bootstrap5.min.css" %}"
+        <link href="{% static "datatables.net-dt/css/dataTables.dataTables.min.css" %}"
               rel="stylesheet">
         <link href="{% static "bootstrap/dist/css/bootstrap.min.css" %}"
               rel="stylesheet">
@@ -51,15 +51,14 @@
         <!-- Bootstrap core JavaScript
     ================================================== -->
         <!-- Placed at the end of the document so the pages load faster -->
-        <script src="{% static "@popperjs/core/dist/umd/popper.min.js" %}"></script>
         <script src="{% static "jquery/dist/jquery.min.js" %}"></script>
-        <script src="{% static "bootstrap/dist/js/bootstrap.min.js" %}"></script>
+        <script src="{% static 'assets/bootstrap6.js' %}" data-bootstrap-src="{% static 'bootstrap/dist/js/bootstrap.bundle.min.js' %}"></script>
         <script src="{% static "datatables.net/js/dataTables.min.js" %}"></script>
-        <script src="{% static "datatables.net-bs5/js/dataTables.bootstrap5.min.js" %}"></script>
+        <script src="{% static "datatables.net-dt/js/dataTables.dataTables.min.js" %}"></script>
         <script src="{% static "datatables.net-scroller/js/dataTables.scroller.min.js" %}"></script>
-        <script src="{% static "datatables.net-scroller-bs5/js/scroller.bootstrap5.min.js" %}"></script>
+        <script src="{% static "datatables.net-scroller-dt/js/scroller.dataTables.min.js" %}"></script>
         <script src="{% static "datatables.net-buttons/js/dataTables.buttons.min.js" %}"></script>
-        <script src="{% static "datatables.net-buttons-bs5/js/buttons.bootstrap5.min.js" %}"></script>
+        <script src="{% static "datatables.net-buttons-dt/js/buttons.dataTables.min.js" %}"></script>
         <script src="{% static "jquery.shorten/src/jquery.shorten.min.js" %}"></script>
         <script src="{% static "passwordless/passwordless.v1.1.0.umd.min.js" %}"></script>
         <script src="{% static "slick-carousel/slick/slick.js" %}"></script>
@@ -76,7 +75,7 @@
          role="status"
          aria-live="polite"></div>
     <div id="navigation-error"
-         class="alert alert-danger alert-dismissible hidden"
+         class="alert theme-danger alert-dismissible hidden"
          role="alert"
          aria-live="assertive">
         <span id="navigation-error-message">This page could not be loaded. Please try again.</span>
@@ -87,7 +86,7 @@
     </div>
 {% endif %}
 <div id="app-content"
-     data-theme="{{ theme }}"
+      data-theme="{{ theme }}"
      hx-boost="true"
      hx-target="#app-content"
      hx-select="#app-content"
@@ -97,120 +96,119 @@
      hx-history="false"
      hx-headers='{"x-csrftoken": "{{ csrf_token }}"}'>
     <nav id="top-navbar"
-         class="navbar navbar-expand-md fixed-top bg-body-tertiary nav-show"
-         role="navigation">
+          class="navbar md:navbar-expand fixed-top bg-1 nav-show"
+          role="navigation">
         <div class="container-fluid">
             {% block navbar %}
                 <a class="navbar-brand" href="/mediaviewer/">MediaViewer <i class="bi-film"></i></a>
                 <button class="navbar-toggler"
                         type="button"
-                        data-bs-toggle="collapse"
-                        data-bs-target="#navbar-content">
+                        data-bs-toggle="drawer"
+                        data-bs-target="#navbar-content"
+                        aria-controls="navbar-content"
+                        aria-haspopup="dialog"
+                        aria-label="Toggle navigation">
                     <span class="navbar-toggler-icon"></span>
                 </button>
-                <div class="collapse navbar-collapse" id="navbar-content">
+                <dialog class="drawer drawer-start" id="navbar-content" aria-label="Main navigation">
+                  <div class="drawer-header">
+                    <span class="drawer-title">Navigation</span>
+                    <button type="button" class="btn-close" data-bs-dismiss="drawer" aria-label="Close navigation"></button>
+                  </div>
+                  <div class="drawer-body">
                     {% if loggedin %}
                         <ul class="navbar-nav me-auto">
                             <li class="nav-item">
                                 {% if active_page == 'home' %}
-                                    <a class="btn btn-outline-primary" href="/mediaviewer/">Home</a>
+                                    <a class="btn-outline theme-primary" href="/mediaviewer/">Home</a>
                                 {% else %}
                                     <a class="nav-link" href="/mediaviewer/">Home</a>
                                 {% endif %}
                             </li>
-                            <li class="nav-item dropdown">
+                            <li class="nav-item">
                                 {% if active_page == 'collections' %}
-                                    <a class="btn btn-outline-primary dropdown-toggle"
+                                    <a class="btn-outline theme-primary"
                                        href="#"
                                        role="button"
-                                       data-bs-toggle="dropdown"
+                                       data-bs-toggle="menu"
                                        aria-haspopup="true"
-                                       aria-expanded="false">Collections <span class="caret"></span></a>
+                                       aria-controls="collections-menu"
+                                       aria-expanded="false">Collections</a>
                                 {% else %}
-                                    <a class="nav-link dropdown-toggle"
+                                    <a class="nav-link"
                                        href="#"
                                        role="button"
-                                       data-bs-toggle="dropdown"
+                                       data-bs-toggle="menu"
                                        aria-haspopup="true"
-                                       aria-expanded="false">Collections <span class="caret"></span></a>
+                                       aria-controls="collections-menu"
+                                       aria-expanded="false">Collections</a>
                                 {% endif %}
-                                <div class="row justify-content-center">
-                                    <div class="col-10">
-                                        <div class="dropdown-menu slide-in" aria-labelledby="navbarDropdown">
-                                            {% for collection in collections %}
-                                                <a class="nav-link dropdown-item"
-                                                   href="/mediaviewer/collection/{{ collection.id }}/">{{ collection.name }}</a>
-                                            {% endfor %}
-                                        </div>
-                                    </div>
+                                <div class="menu slide-in" id="collections-menu">
+                                    {% for collection in collections %}
+                                        <a class="menu-item" href="/mediaviewer/collection/{{ collection.id }}/">{{ collection.name }}</a>
+                                    {% endfor %}
                                 </div>
                             </li>
-                            <li class="nav-item dropdown">
+                            <li class="nav-item">
                                 {% if active_page == 'movies' %}
-                                    <a class="btn btn-outline-primary dropdown-toggle"
+                                    <a class="btn-outline theme-primary"
                                        href="#"
                                        role="button"
-                                       data-bs-toggle="dropdown"
+                                       data-bs-toggle="menu"
                                        aria-haspopup="true"
-                                       aria-expanded="false">Movies <span class="caret"></span></a>
+                                       aria-controls="movies-menu"
+                                       aria-expanded="false">Movies</a>
                                 {% else %}
-                                    <a class="nav-link dropdown-toggle"
+                                    <a class="nav-link"
                                        href="#"
                                        role="button"
-                                       data-bs-toggle="dropdown"
+                                       data-bs-toggle="menu"
                                        aria-haspopup="true"
-                                       aria-expanded="false">Movies <span class="caret"></span></a>
+                                       aria-controls="movies-menu"
+                                       aria-expanded="false">Movies</a>
                                 {% endif %}
-                                <div class="row justify-content-center">
-                                    <div class="col-10">
-                                        <div class="dropdown-menu slide-in" aria-labelledby="navbarDropdown">
-                                            <a class="nav-link dropdown-item" href="/mediaviewer/movies/">All</a>
-                                            {% for genre in movie_genres %}
-                                                <a class="nav-link dropdown-item"
-                                                   href="/mediaviewer/movies/genre/{{ genre.id }}/">{{ genre.genre }}</a>
-                                            {% endfor %}
-                                        </div>
-                                    </div>
+                                <div class="menu slide-in" id="movies-menu">
+                                    <a class="menu-item" href="/mediaviewer/movies/">All</a>
+                                    {% for genre in movie_genres %}
+                                        <a class="menu-item" href="/mediaviewer/movies/genre/{{ genre.id }}/">{{ genre.genre }}</a>
+                                    {% endfor %}
                                 </div>
                             </li>
-                            <li class="nav-item dropdown">
+                            <li class="nav-item">
                                 {% if active_page == 'tvshows' %}
-                                    <a class="btn btn-outline-primary dropdown-toggle"
+                                    <a class="btn-outline theme-primary"
                                        href="#"
                                        role="button"
-                                       data-bs-toggle="dropdown"
+                                       data-bs-toggle="menu"
                                        aria-haspopup="true"
-                                       aria-expanded="false">TV Shows <span class="caret"></span></a>
+                                       aria-controls="tvshows-menu"
+                                       aria-expanded="false">TV Shows</a>
                                 {% else %}
-                                    <a class="nav-link dropdown-toggle"
+                                    <a class="nav-link"
                                        href="#"
                                        role="button"
-                                       data-bs-toggle="dropdown"
+                                       data-bs-toggle="menu"
                                        aria-haspopup="true"
-                                       aria-expanded="false">TV Shows <span class="caret"></span></a>
+                                       aria-controls="tvshows-menu"
+                                       aria-expanded="false">TV Shows</a>
                                 {% endif %}
-                                <div class="row justify-content-center">
-                                    <div class="col-10">
-                                        <div class="dropdown-menu slide-in">
-                                            <a class="nav-link dropdown-item" href="/mediaviewer/tvshows/summary/">All</a>
-                                            {% for genre in tv_genres %}
-                                                <a class="nav-link dropdown-item"
-                                                   href="/mediaviewer/tvshows/genre/{{ genre.id }}/">{{ genre.genre }}</a>
-                                            {% endfor %}
-                                        </div>
-                                    </div>
+                                <div class="menu slide-in" id="tvshows-menu">
+                                    <a class="menu-item" href="/mediaviewer/tvshows/summary/">All</a>
+                                    {% for genre in tv_genres %}
+                                        <a class="menu-item" href="/mediaviewer/tvshows/genre/{{ genre.id }}/">{{ genre.genre }}</a>
+                                    {% endfor %}
                                 </div>
                             </li>
                             <li class="nav-item">
                                 {% if active_page == 'requests' %}
-                                    <a class="btn btn-outline-primary" href="/mediaviewer/requests/">Requests</a>
+                                    <a class="btn-outline theme-primary" href="/mediaviewer/requests/">Requests</a>
                                 {% else %}
                                     <a class="nav-link" href="/mediaviewer/requests/">Requests</a>
                                 {% endif %}
                             </li>
                             <li class="nav-item">
                                 {% if active_page == 'settings' or active_page == 'submitsettings' %}
-                                    <a class="btn btn-outline-primary" href="/mediaviewer/settings/"><i class="bi-gear"></i></a>
+                                    <a class="btn-outline theme-primary" href="/mediaviewer/settings/"><i class="bi-gear"></i></a>
                                 {% else %}
                                     <a class="nav-link" href="/mediaviewer/settings/"><i class="bi-gear"></i></a>
                                 {% endif %}
@@ -224,7 +222,7 @@
                             </li>
                         </ul>
                         {% if loggedin %}
-                            <span class="navbar-text navbar-right">Signed in as <a class="link-primary" href="/mediaviewer/settings/">{{ user.username }}</a></span>
+                            <span class="navbar-text navbar-right">Signed in as <a class="fg-primary" href="/mediaviewer/settings/">{{ user.username }}</a></span>
                         {% endif %}
                     {% else %}
                         <nav class="nav navbar-nav">
@@ -233,22 +231,22 @@
                             </div>
                         </nav>
                     {% endif %}
-                </div>
-                <!--/.nav-collapse -->
+                  </div>
+                </dialog>
             {% endblock %}
         </div>
     </nav>
     <div id="page-content" tabindex="-1">
-        <div class="container py-2">
+        <div class="container py-3">
             {% block jumbotron %}
-                <h1 class="display-5 fw-bold">Welcome to the MediaViewer</h1>
-                <p class="col-md-8 fs-4">{{ greeting | safe }}</p>
+                <h1 class="fs-4xl fw-bold">Welcome to the MediaViewer</h1>
+                <p class="md:col-8 fs-xl">{{ greeting | safe }}</p>
             {% endblock %}
         </div>
         {% block messages %}
-            <div class="container py-2">
+            <div class="container py-3">
                 {% for message in messages %}
-                    <div class="alert alert-{% if 'success' in message.tags %}success{% elif 'info' in message.tags %}info{% elif 'danger' in message.tags %}danger{% elif 'warning' in message.tags %}warning{% elif 'debug' in message.tags %}debug{% endif %} alert-dismissible fade show"
+                    <div class="alert theme-{% if 'success' in message.tags %}success{% elif 'info' in message.tags %}info{% elif 'danger' in message.tags %}danger{% elif 'warning' in message.tags %}warning{% elif 'debug' in message.tags %}secondary{% endif %} alert-dismissible fade show"
                          id="alert-{{ message.extra_tags }}"
                          role="alert">
                         {% if 'last_watched' in message.extra_tags %}
@@ -264,24 +262,24 @@
                 {% endfor %}
             </div>
         {% endblock %}
-        <div class="container py-2">
+        <div class="container py-3">
             {% block main %}
                 {% if loggedin %}
                     <div class="row">
-                        <p class="fs-4">Latest media:</p>
+                        <p class="fs-xl">Latest media:</p>
                     </div>
                     {% block carousel %}
                         {% if carousel_files %}
                             <!-- Uncomment below to test carousel -->
-                            <!-- <div id="recent-carousel" class="carousel slide" data-bs-ride="true"> -->
-                            <div id="recent-carousel" class="carousel slide">
+                            <!-- Slick carousel content is supplied below. -->
+                            <div id="recent-carousel">
                                 {% for file in carousel_files %}
-                                    <div class="carousel-item">
-                                        <a class="carousel-link {% if theme == 'dark' %}text-light-emphasis{% endif %}"
+                                    <div class="recent-carousel-item">
+                                         <a class="carousel-link {% if theme == 'dark' %}fg-white{% endif %}"
                                            {% if file.is_movie %} href="{% url 'mediaviewer:moviedetail' file.pk %}" {% elif file.season or file.episode %} href="{% url 'mediaviewer:tvdetail' file.pk %}" {% else %} href="{% url 'mediaviewer:tvshows' file.pk %}" {% endif %}>
                                             <img src="{{ file.poster.image.url }}"
-                                                 class="carousel-img {% if file.is_movie or not file.season or not file.episode %}carousel-movie-item{% endif %}" />
-                                            <div class="carousel-caption {% if theme == 'dark' %}text-light-emphasis{% endif %}">
+                                                  class="carousel-img {% if file.is_movie or not file.season or not file.episode %}carousel-movie-item{% endif %}" />
+                                             <div class="recent-carousel-caption {% if theme == 'dark' %}fg-white{% endif %}">
                                                 {% if file.is_tv and file.season and file.episode %}
                                                     <h5>{{ file.short_name }} S{{ file.season | stringformat:"02d" }}E{{ file.episode | stringformat:"02d" }}:</h5>
                                                     <p>{{ file.poster.episodename }}</p>
@@ -318,14 +316,14 @@
                                            placeholder="Password">
                                 </div>
                                 <div class="row justify-content-center">
-                                    <button class="col-6 btn btn-lg btn-primary btn-block login-submit-btn"
+                                    <button class="col-6 btn-solid btn-lg theme-primary login-submit-btn w-100"
                                             type="submit">Sign In</button>
                                     <div class="row justify-content-center">
                                         <a class="col-auto"
                                            href="{% url 'mediaviewer:password_reset' %}"
                                            hx-boost="false">Forgot password?</a>
                                     </div>
-                                    <div class="row justify-content-center text-danger" id="error-div">{{ error_message }}</div>
+                                    <div class="row justify-content-center fg-danger" id="error-div">{{ error_message }}</div>
                                 </div>
                             </div>
                         </div>
@@ -335,7 +333,7 @@
                         <div class="card-header">Sign in with passkey</div>
                         <div class="card-body">
                             <div class="row justify-content-center">
-                                <button class="col-6 btn btn-lg btn-primary btn-block login-submit-btn"
+                                <button class="col-6 btn-solid btn-lg theme-primary login-submit-btn w-100"
                                         onclick="verify_passkey()">Use Passkey</button>
                             </div>
                         </div>
@@ -346,19 +344,19 @@
     </div>
     {% block footer %}
         <nav id="bottom-navbar"
-             class="navbar navbar-text navbar-expand-md fixed-bottom bg-body-tertiary nav-show">
+             class="navbar navbar-text md:navbar-expand fixed-bottom bg-1 nav-show">
             <div class="container-fluid text-center">
                 <div class="row justify-content-between">
                     <div class="col-5">
                         {% if waiterstatus %}
-                            <span class="navbar-text">Alfred status is <span id="waiter-status" class="badge text-bg-success">Connected</span></span>
+                            <span class="navbar-text">Alfred status is <span id="waiter-status" class="badge theme-success">Connected</span></span>
                         {% else %}
-                            <span class="navbar-text">Alfred status is <span id="waiter-status" class="badge text-bg-danger">Disconnected</span></span>
+                            <span class="navbar-text">Alfred status is <span id="waiter-status" class="badge theme-danger">Disconnected</span></span>
                         {% endif %}
                     </div>
                     <div class="col-7">
                         {% if donation_site_name and donation_site_url %}
-                            <span class="navbar-text">If you can, please consider donating to <a class="link-primary" href="{{ donation_site_url }}" hx-boost="false">{{ donation_site_name }}</a></span>
+                            <span class="navbar-text">If you can, please consider donating to <a class="fg-primary" href="{{ donation_site_url }}" hx-boost="false">{{ donation_site_name }}</a></span>
                         {% endif %}
                     </div>
                 </div>

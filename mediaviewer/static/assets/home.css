@@ -3,6 +3,10 @@ body{
     padding-bottom: 100px;
 }
 
+#app-content {
+    container-type: inline-size;
+}
+
 #navigation-indicator {
     position: fixed;
     z-index: 1100;
@@ -10,9 +14,9 @@ body{
     left: 50%;
     transform: translateX(-50%);
     padding: 0.35rem 0.75rem;
-    border-radius: var(--bs-border-radius-pill);
-    color: var(--bs-body-color);
-    background: var(--bs-body-bg);
+    border-radius: var(--bs-radius-pill);
+    color: var(--bs-fg-body);
+    background: var(--bs-bg-body);
     box-shadow: var(--bs-box-shadow);
 }
 
@@ -94,7 +98,7 @@ body{
     padding-bottom: 24px;
 }
 
-.btn.login-submit-btn{
+.login-submit-btn{
     margin-top: 5px;
     margin-bottom: 10px;
 }
@@ -144,7 +148,7 @@ tbody, td, tfoot, th, thead, tr {
     text-align: center;
 }
 
-.dropdown-menu .sub-menu {
+.menu .sub-menu {
     left: 100%;
     position: absolute;
     top: 0;
@@ -152,12 +156,20 @@ tbody, td, tfoot, th, thead, tr {
     margin-top: -1px;
 }
 
-.dropdown-menu li:hover .sub-menu {
+.menu li:hover .sub-menu {
     visibility: visible;
 }
 
-.dropdown:hover .dropdown-menu {
-    display: block;
+.navbar-nav > .nav-item {
+    position: relative;
+}
+
+.navbar-nav > .nav-item:hover > .menu {
+    display: flex;
+    top: 100%;
+    inset-inline-start: 0;
+    opacity: 1;
+    transform: none;
 }
 
 tbody > tr > td > a, nav > ol > li > a {
@@ -175,11 +187,11 @@ tbody > tr > td > a:hover, nav > ol > li > a:hover {
     text-decoration: underline;
 }
 
-.nav-link.dropdown-item {
+.menu-item {
     padding-left: 10px;
 }
 
-.dropdown-menu {
+.menu {
     overflow-y: scroll;
     max-height: 200px;
     overscroll-behavior: none;
@@ -211,24 +223,25 @@ div.alert > a:hover {
     text-decoration: underline;
 }
 
-li.nav-item > a.btn-outline-primary:hover {
-    color: var(--bs-btn-hover-border-color);
+.alert-dismissible {
+    position: relative;
+    padding-inline-end: 3.5rem;
+}
+
+.alert-dismissible > .btn-close {
+    position: absolute;
+    top: 0;
+    inset-inline-end: 0;
+    z-index: 2;
+    padding: 1.25rem 1rem;
+}
+
+li.nav-item > a.btn-outline.theme-primary:hover {
+    color: var(--bs-primary-base);
     background-color: transparent;
 }
 
-[data-bs-theme="dark"] .carousel .carousel-control-prev-icon,
-[data-bs-theme="dark"] .carousel .carousel-control-next-icon,
-[data-bs-theme="dark"].carousel .carousel-control-prev-icon,
-[data-bs-theme="dark"].carousel .carousel-control-next-icon,
-[data-bs-theme="light"] .carousel .carousel-control-prev-icon,
-[data-bs-theme="light"] .carousel .carousel-control-next-icon,
-[data-bs-theme="light"].carousel .carousel-control-prev-icon,
-[data-bs-theme="light"].carousel .carousel-control-next-icon
-{
-  filter: none;
-}
-
-#recent-carousel .carousel-item {
+#recent-carousel .recent-carousel-item {
     display: flex;
     margin-left: 25px;
     margin-right: 25px;
@@ -238,6 +251,17 @@ li.nav-item > a.btn-outline-primary:hover {
 
 .carousel-movie-item {
     height: 50vh;
+}
+
+.recent-carousel-caption {
+    position: absolute;
+    right: 15%;
+    bottom: 1.25rem;
+    left: 15%;
+    padding-top: 1.25rem;
+    padding-bottom: 1.25rem;
+    color: #fff;
+    text-align: center;
 }
 
 #recent-carousel {
@@ -253,7 +277,7 @@ li.nav-item > a.btn-outline-primary:hover {
 }
 
 .row-highlight {
-    background-color: var(--bs-primary) !important;
+    background-color: var(--bs-primary-base) !important;
     transition: all .4s ease-in-out;
 }
 
@@ -265,7 +289,7 @@ a.carousel-link {
     display: inline-block;
     position: relative;
     text-decoration: none;
-    color: var(--bs-text-white) !important;
+    color: var(--bs-fg-white) !important;
 }
 
 #recent-carousel .carousel-link .carousel-img {

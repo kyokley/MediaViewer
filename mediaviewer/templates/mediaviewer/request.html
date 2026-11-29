@@ -8,9 +8,10 @@
     <nav aria-label="breadcrumb">
         <ol class="breadcrumb">
             <li class="breadcrumb-item">
-                <a href="/mediaviewer/">Home</a>
+                <a class="breadcrumb-link" href="/mediaviewer/">Home</a>
             </li>
-            <li class="breadcrumb-item active">Requests</li>
+            <li class="breadcrumb-divider"></li>
+            <li class="breadcrumb-item"><span class="breadcrumb-link active" aria-current="page">Requests</span></li>
         </ol>
     </nav>
     <h1>Requests</h1>
@@ -22,14 +23,14 @@
           hx-push-url="false">
         {% csrf_token %}
         <div class="container text-center">
-            <div class="row justify-content-center gy-3">
+            <div class="row justify-content-center gy-5">
                 <span class="col-12">
                     New Request:
-                    <span class="p-3">
+                    <span class="p-5">
                         <input type="text" name="newrequest" id="request-textbox" value="">
                     </span>
                 </span>
-                <input class='col-4 btn btn-info addrequestbutton'
+                <input class='col-4 btn-solid theme-info addrequestbutton'
                        name="addrequestbutton"
                        type="submit"
                        value="Add" />
@@ -62,7 +63,7 @@
                     </td>
                     {% if item.canVote %}
                         <td class="text-center">
-                            <button class='btn btn-info vote-btn'
+                            <button class='btn-solid theme-info vote-btn'
                                     id="vote-{{ item.id }}"
                                     name="{{ item.id }}"
                                     onclick="callAjaxVote('{{ item.id }}')">Vote</button>
@@ -73,13 +74,13 @@
                     {% if user.is_staff %}
                         <td>{{ item.user.username }}</td>
                         <td>
-                            <button class='btn btn-info done-btn'
+                            <button class='btn-solid theme-info done-btn'
                                     id="done-{{ item.id }}"
                                     name="{{ item.id }}"
                                     onclick="callDoneButton('{{ item.id }}')">Done</button>
                         </td>
                         <td>
-                            <button class='btn btn-info done-btn'
+                            <button class='btn-solid theme-info done-btn'
                                     id="giveup-{{ item.id }}"
                                     name="{{ item.id }}"
                                     onclick="callGiveUpButton('{{ item.id }}')">Give Up</button>

@@ -1051,8 +1051,8 @@
       if (!bingeButton || !bingeButtonLabel) return;
       bingeButtonLabel.textContent = `Binge Mode: ${bingeEnabled ? "On" : "Off"}`;
       bingeButton.setAttribute("aria-pressed", String(bingeEnabled));
-      bingeButton.classList.toggle("btn-success", bingeEnabled);
-      bingeButton.classList.toggle("btn-danger", !bingeEnabled);
+      bingeButton.classList.toggle("theme-success", bingeEnabled);
+      bingeButton.classList.toggle("theme-danger", !bingeEnabled);
     };
     const loadMedia = () => {
       if (mediaRequest) return mediaRequest;
@@ -1106,7 +1106,7 @@
           if (!alive()) return;
           setLoading(false);
           status.innerHTML =
-            'Video could not be loaded <button class="btn btn-sm btn-outline-light" id="retry-video" type="button">Retry</button>';
+            'Video could not be loaded <button class="btn-sm btn-outline theme-inverse" id="retry-video" type="button">Retry</button>';
           document
             .getElementById("retry-video")
             ?.addEventListener("click", () => {
@@ -1283,7 +1283,7 @@
       updateCastControls();
       setLoading(false);
       status.innerHTML =
-        'Video could not be loaded <button class="btn btn-sm btn-outline-light" id="retry-video" type="button">Retry</button>';
+        'Video could not be loaded <button class="btn-sm btn-outline theme-inverse" id="retry-video" type="button">Retry</button>';
       listen(document.getElementById("retry-video"), "click", () => {
         if (!alive()) return;
         generation += 1;

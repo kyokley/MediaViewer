@@ -916,7 +916,7 @@ test("playback button sits between seek controls and keeps its state icon", asyn
     assert.match(markup, /class="b2-control-label"><i class="bi-play-fill" aria-hidden="true"><\/i>\s*<span class="b2-control-text">Play<\/span><\/span>/);
     assert.match(markup, /class="b2-control-size" aria-hidden="true"><i class="bi-play-fill"><\/i>\s*Play<\/span>/);
     assert.match(markup, /class="b2-control-size" aria-hidden="true"><i class="bi-pause-fill"><\/i>\s*Pause<\/span>/);
-    assert.match(styles, /\.b2-control-group > button\.btn\s*\{[^}]*display:\s*inline-grid[^}]*flex:\s*0 0 max-content[^}]*width:\s*max-content/);
+    assert.match(styles, /\.b2-control-group > button:is\(\.btn-solid, \.btn-outline\)\s*\{[^}]*display:\s*inline-grid[^}]*flex:\s*0 0 max-content[^}]*width:\s*max-content/);
     assert.match(styles, /\.b2-control-label,\s*\.b2-control-size\s*\{[^}]*grid-area:\s*control-label/);
     assert.match(controls, /b2-control-size" aria-hidden="true">Captions: Off/);
     assert.match(controls, /b2-control-size" aria-hidden="true">Captions: On/);
@@ -1313,9 +1313,9 @@ test("binge button color follows initial state and each toggle", () => {
         const player = createPlayer(async () => ok(), { binge_mode: initial });
         const button = player.elements["binge-toggle"];
         const assertState = (enabled) => {
-            assert.equal(button.classes.has("btn-success"), enabled);
-            assert.equal(button.classes.has("btn-danger"), !enabled);
-            assert.equal(button.textContent, `Binge Mode: ${enabled ? "On" : "Off"}`);
+            assert.equal(button.classes.has("theme-success"), enabled);
+            assert.equal(button.classes.has("theme-danger"), !enabled);
+            assert.equal(button.textContent, `Binge mode: ${enabled ? "On" : "Off"}`);
             assert.equal(button.attributes["aria-pressed"], String(enabled));
         };
         assertState(initial);

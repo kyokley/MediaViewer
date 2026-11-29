@@ -352,7 +352,7 @@ class MediaFile(TimeStampModel, ViewableObjectMixin):
 
         if can_download:
             if waiterstatus or self.media_path.is_b2:
-                link_html = f"""<center><a class='btn btn-info' name='download-btn' id={self.id} target=_blank rel="noopener noreferrer" onclick="openDownloadWindow('{self.id}')">Open</a></center>"""
+                link_html = f"""<center><a class='btn-solid theme-info' name='download-btn' id={self.id} target=_blank rel="noopener noreferrer" onclick="openDownloadWindow('{self.id}')">Open</a></center>"""
             else:
                 link_html = "Alfred is down"
         else:

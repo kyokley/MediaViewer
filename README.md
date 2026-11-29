@@ -31,6 +31,25 @@ Install Python dependencies from `uv.lock` and run `collectstatic` during
 deployment so django-htmx's bundled JavaScript is served with the other assets.
 No separate frontend framework or database migration is required.
 
+## Bootstrap 6 alpha
+
+The frontend targets Bootstrap `6.0.0-alpha.2`, a prerelease. Its supported
+browser minimums are Chrome/Edge 138, Firefox 147, and Safari/iOS 26. Older
+browsers are not supported by Bootstrap 6.
+
+Install the locked frontend dependencies with `npm ci` and include
+`node_modules` in the static-file search path before running `collectstatic`,
+as the deployment image does. Bootstrap's bundled ES module is loaded through
+the application UI bridge; page initialization waits for it to be ready.
+Do not load Bootstrap 5 JavaScript or jQuery Bootstrap plugins alongside it.
+
+DataTables uses its official default styling adapters because Bootstrap 6
+adapters are not published. Its core, Buttons, and Scroller engines retain their
+existing versions. Bootstrap Icons remains a separate dependency.
+
+Migration references: [Bootstrap AI guide](https://getbootstrap.com/docs/6.0/getting-started/ai/)
+and [v5-to-v6 migration guide](https://getbootstrap.com/docs/6.0/guides/migration/).
+
 ## TheTVDB filename inference
 
 TV filename inference parses the title and `SxxEyy` episode marker locally, then

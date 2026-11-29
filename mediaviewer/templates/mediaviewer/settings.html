@@ -7,28 +7,21 @@
     </div>
 {% endblock %}
 {% block main %}
-    <div class="modal"
+    <dialog class="dialog"
          id="missingEmailModal"
          tabindex="-1"
-         role="dialog"
          aria-labelledby="missingEmailModalLabel">
-        <div class="modal-dialog" role="document">
-            <div class="modal-content">
-                <div class="modal-header">
-                    <button type="button" class="close" data-dismiss="modal" aria-label="Close">
-                        <span aria-hidden="true">&times;</span>
-                    </button>
-                    <h4 class="modal-title" id="missingEmailModalLabel">Missing Email Address</h4>
-                </div>
-                <div class="modal-body">
-                    Looks like your email address is missing. You should enter an address on this page before continuing.
-                </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-default" data-dismiss="modal">Okay</button>
-                </div>
-            </div>
+        <div class="dialog-header">
+            <h4 class="dialog-title" id="missingEmailModalLabel">Missing Email Address</h4>
+            <button type="button" class="btn-close" data-bs-dismiss="dialog" aria-label="Close"></button>
         </div>
-    </div>
+        <div class="dialog-body">
+            Looks like your email address is missing. You should enter an address on this page before continuing.
+        </div>
+        <div class="dialog-footer">
+            <button type="button" class="btn-solid theme-secondary" data-bs-dismiss="dialog">Okay</button>
+        </div>
+    </dialog>
     <form action="{% url 'mediaviewer:submitsettings' %}"
           method="post"
           hx-push-url="false">
@@ -126,7 +119,7 @@
                        value='Save Settings &raquo;'
                        id='submit_site_message'
                        name='submit_site_message'
-                       class="btn btn-info primary" />
+                       class="btn-solid theme-info primary" />
             </div>
         </ul>
     </form>
@@ -135,7 +128,7 @@
               method="post"
               hx-push-url="false">
             {% csrf_token %}
-            <div class="container py-5">
+            <div class="container py-12">
                 <h1>New User</h1>
                 <ul>
                     <label>Email Address:</label>
@@ -153,7 +146,7 @@
                                value='Add User'
                                id='submit_new_user'
                                name='submit_new_user'
-                               class="btn btn-info primary" />
+                               class="btn-solid theme-info primary" />
                     </div>
                 </ul>
             </div>
@@ -181,7 +174,7 @@
             prepareAjaxWaiterStatus($, '{{ is_staff }}');
 
             {% if display_missing_email_modal %}
-                jQuery('#missingEmailModal').modal('show');
+                window.MediaViewerUI.showDialog(document.getElementById('missingEmailModal'));
             {% endif %}
             scrollSetup();
         });

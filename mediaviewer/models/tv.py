@@ -107,9 +107,9 @@ class TV(Media):
             else ""
         )
         name_html = (
-            f"""<a class="img-preview" href='/mediaviewer/tvshows/{self.id}/' data-bs-toggle="popover" data-bs-trigger="hover focus" data-container="body" data-bs-placement="auto" data-bs-custom-class="preview-tooltip" data-bs-content="{tooltip_img}">"""
+            f"""<a class="img-preview" href='/mediaviewer/tvshows/{self.id}/' data-bs-toggle="popover" data-bs-trigger="hover focus" data-bs-container="body" data-bs-placement="auto" data-bs-custom-class="preview-tooltip" data-bs-content="{tooltip_img}">"""
             f"""{self.name}</a>\n"""
-            f'<span id="unwatched-show-badge-{self.id}" class="badge text-bg-primary">{unwatched_count or ""}</span>'
+            f'<span id="unwatched-show-badge-{self.id}" class="badge theme-primary">{unwatched_count or ""}</span>'
         )
         last_created_timestamp = self.last_created_episode_at()
         if last_created_timestamp:

@@ -5,28 +5,30 @@
     <nav aria-label="breadcrumb">
         <ol class="breadcrumb">
             <li class="breadcrumb-item">
-                <a href="/mediaviewer/">Home</a>
+                <a class="breadcrumb-link" href="/mediaviewer/">Home</a>
             </li>
+            <li class="breadcrumb-divider"></li>
             <li class="breadcrumb-item">
-                <a href="/mediaviewer/tvshows/summary/">TV Shows</a>
+                <a class="breadcrumb-link" href="/mediaviewer/tvshows/summary/">TV Shows</a>
             </li>
-            <li class="breadcrumb-item active">{{ tv.name }}</li>
+            <li class="breadcrumb-divider"></li>
+            <li class="breadcrumb-item"><span class="breadcrumb-link active" aria-current="page">{{ tv.name }}</span></li>
         </ol>
         <div class="container">
             <div class="row">
-                <div class="col-xs-12 col-md-12">
+                <div class="col-12 md:col-12">
                     <h1 class="text-center" id="file-displayName">{{ tv.name }}</h1>
                 </div>
             </div>
             <div class="row">
-                <div class="col-xs-12 col-md-6">
+                <div class="col-12 md:col-6">
                     {% if tv.poster.image %}
                         <img src="{{ tv.poster.image.url }}" class="img-fluid center-block" />
                     {% else %}
                         No Image
                     {% endif %}
                 </div>
-                <div class="col-xs-12 col-md-6">
+                <div class="col-12 md:col-6">
                     <h4>
                         <dl class="dl-horizontal">
                             {% if tv.poster.display_genres %}

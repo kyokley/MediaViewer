@@ -5,12 +5,14 @@
     <nav aria-label="breadcrumb">
         <ol class="breadcrumb">
             <li class="breadcrumb-item">
-                <a href="/mediaviewer/">Home</a>
+                <a class="breadcrumb-link" href="/mediaviewer/">Home</a>
             </li>
+            <li class="breadcrumb-divider"></li>
             <li class="breadcrumb-item">
-                <a href="/mediaviewer/movies/">Movies</a>
+                <a class="breadcrumb-link" href="/mediaviewer/movies/">Movies</a>
             </li>
-            <li class="breadcrumb-item active">{{ display_name }}</li>
+            <li class="breadcrumb-divider"></li>
+            <li class="breadcrumb-item"><span class="breadcrumb-link active" aria-current="page">{{ display_name }}</span></li>
         </ol>
     </nav>
 {% endblock %}
@@ -45,8 +47,8 @@
     <div class="row">
         {% block open_button %}
             {% if can_download and is_b2 or can_download and waiterstatus %}
-                <div class="d-grid gap-2 col-4 mx-auto">
-                    <a class='btn btn-info btn-lg btn-block'
+                <div class="d-grid gap-3 col-4 mx-auto">
+                    <a class='btn-solid theme-info btn-lg w-100'
                        name='download-btn'
                        id="{{ movie.id }}"
                        target="_blank"
@@ -56,30 +58,30 @@
             {% endif %}
         {% endblock %}
         <h4>
-            <div class="row gy-3 py-3">
+            <div class="row gy-5 py-5">
                 {% if poster.extendedplot or poster.plot %}
-                    <div class="col-sm-3">Description:</div>
+                    <div class="sm:col-3">Description:</div>
                     {% if poster.extendedplot %}
-                        <div class="col-12 col-sm-9 truncated-long">{{ poster.extendedplot }}</div>
+                        <div class="col-12 sm:col-9 truncated-long">{{ poster.extendedplot }}</div>
                     {% else %}
-                        <div class="col-12 col-sm-9 truncated-long">{{ poster.plot }}</div>
+                        <div class="col-12 sm:col-9 truncated-long">{{ poster.plot }}</div>
                     {% endif %}
                 {% endif %}
                 {% if poster.display_genres %}
-                    <div class="col-sm-3">Genre:</div>
-                    <div class="col-12 col-sm-9 truncated-short">{{ poster.display_genres }}</div>
+                    <div class="sm:col-3">Genre:</div>
+                    <div class="col-12 sm:col-9 truncated-short">{{ poster.display_genres }}</div>
                 {% endif %}
                 {% if poster.display_writers %}
-                    <div class="col-sm-3">Writer:</div>
-                    <div class="col-12 col-sm-9 truncated-short">{{ poster.display_writers }}</div>
+                    <div class="sm:col-3">Writer:</div>
+                    <div class="col-12 sm:col-9 truncated-short">{{ poster.display_writers }}</div>
                 {% endif %}
                 {% if poster.display_directors %}
-                    <div class="col-sm-3">Director:</div>
-                    <div class="col-12 col-sm-9 truncated-short">{{ poster.display_directors }}</div>
+                    <div class="sm:col-3">Director:</div>
+                    <div class="col-12 sm:col-9 truncated-short">{{ poster.display_directors }}</div>
                 {% endif %}
                 {% if poster.display_actors %}
-                    <div class="col-sm-3">Actors:</div>
-                    <div class="col-12 col-sm-9 truncated-short">{{ poster.display_actors }}</div>
+                    <div class="sm:col-3">Actors:</div>
+                    <div class="col-12 sm:col-9 truncated-short">{{ poster.display_actors }}</div>
                 {% endif %}
                 {% if poster.rated %}
                     <div class="col-3">Rated:</div>
