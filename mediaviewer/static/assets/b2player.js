@@ -590,10 +590,11 @@
         accessibleLabel = connected ? "AirPlay connected" : "AirPlay video";
       }
       if (castButtonLabel) {
-        castButtonLabel.innerHTML =
+        const icon =
           route === "airplay"
             ? '<svg class="b2-airplay-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="3" width="18" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="2"></rect><path d="M12 14 3 23h18z" fill="currentColor"></path></svg>'
             : '<svg class="b2-chromecast-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="9" y="3" width="12" height="12" rx="1.5" fill="none" stroke="currentColor" stroke-width="2"></rect><path d="M3 14a9 9 0 0 1 9 9M3 19a4 4 0 0 1 4 4" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="2"></path><circle cx="3" cy="23" r="1" fill="currentColor"></circle></svg>';
+        castButtonLabel.innerHTML = `<span class="b2-control-text">cast</span> ${icon}`;
       }
       castButton.setAttribute("aria-label", accessibleLabel);
       castButton.setAttribute("title", accessibleLabel);

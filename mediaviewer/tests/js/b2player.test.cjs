@@ -101,7 +101,7 @@ function createPlayer(fetcher = async () => ({ ok: true, json: async () => ({ of
                 this._textContent = value;
                 element.textContent = value;
                 if (id === "play-pause" || id === "cast-video") {
-                    element.iconClass = this.innerHTML.match(/class="([^"]+)"/)?.[1] || "";
+                    element.iconClass = this.innerHTML.match(/<(?:i|svg)\b[^>]*class="([^"]+)"/)?.[1] || "";
                     element.iconAriaHidden = this.innerHTML.includes('aria-hidden="true"');
                 }
             },
@@ -112,7 +112,7 @@ function createPlayer(fetcher = async () => ({ ok: true, json: async () => ({ of
                 this._innerHTML = value;
                 this.textContent = value.replace(/<[^>]*>/g, "").trim();
                 if (id === "play-pause" || id === "cast-video") {
-                    element.iconClass = value.match(/class="([^"]+)"/)?.[1] || "";
+                    element.iconClass = value.match(/<(?:i|svg)\b[^>]*class="([^"]+)"/)?.[1] || "";
                     element.iconAriaHidden = value.includes('aria-hidden="true"');
                 }
             },
@@ -1130,7 +1130,7 @@ test("Cast play pause callbacks from replaced media cannot alter current control
     assert.equal(player.video.playCalls || 0, 0);
 });
 
-test("shared wireless control is a compact icon-only regular button", () => {
+test("shared wireless control shows its icon and cast label", () => {
     const button = template.match(/<button\b[^>]*id="cast-video"[^>]*>([\s\S]*?)<\/button>/);
     assert(button);
     assert.match(button[0], /type="button"/);
@@ -1138,10 +1138,12 @@ test("shared wireless control is a compact icon-only regular button", () => {
     assert.match(button[0], /title="Choose playback device"/);
     assert.match(button[0], /\sdisabled(?:\s|>)/);
     assert.doesNotMatch(button[0], /\shidden(?:\s|>)/);
-    assert.match(button[1], /class="b2-control-label">\s*<svg\s+class="b2-chromecast-icon"\s+viewBox="0 0 24 24"\s+aria-hidden="true"\s+focusable="false">/);
+    assert.match(button[1], /class="b2-control-label">\s*<span class="b2-control-text">cast<\/span>\s*<svg\s+class="b2-chromecast-icon"\s+viewBox="0 0 24 24"\s+aria-hidden="true"\s+focusable="false">/);
     assert.match(button[1], /<path d="M3 14a9 9 0 0 1 9 9M3 19a4 4 0 0 1 4 4"/);
     assert.doesNotMatch(button[1], /b2-control-size|Connect|Cast video|AirPlay/);
-    assert.match(styles, /#cast-video\s*\{[^}]*flex:\s*0 0 2\.75rem[^}]*width:\s*2\.75rem[^}]*min-width:\s*2\.75rem/);
+    assert.match(button[1], /<span class="b2-control-text">cast<\/span>/);
+    assert.doesNotMatch(styles, /#cast-video\s*\{[^}]*(?:width:|flex:)/);
+    assert.match(styles, /#cast-video \.b2-control-label\s*\{[^}]*display:\s*inline-flex[^}]*align-items:\s*center[^}]*gap:/);
     assert.match(styles, /\.b2-airplay-icon,\s*\.b2-chromecast-icon\s*\{[^}]*width:\s*1\.25rem[^}]*height:\s*1\.25rem/);
     assert.doesNotMatch(template, /google-cast-launcher|id="airplay-video"/);
 });
@@ -1491,8 +1493,9 @@ test("Cast availability drives the shared button and requestSession runs from cl
     await tick();
     const { context: castContext } = player.context.window.cast;
     assert.equal(button.disabled, false);
-    assert.equal(button.textContent, "");
+    assert.equal(button.textContent, "cast");
     assert.equal(button.iconClass, "b2-chromecast-icon");
+    assert.match(button.querySelector(".b2-control-label").innerHTML, /^<span class="b2-control-text">cast<\/span>\s*<svg/);
     assert.equal(button.attributes["aria-label"], "Cast video");
     assert.equal(button.attributes.title, "Cast video");
     assert.equal(typeof castContext.eventListeners["session-state"], "function");
@@ -1502,7 +1505,7 @@ test("Cast availability drives the shared button and requestSession runs from cl
     assert.equal(button.disabled, true, "request pending disables duplicate requests");
     await tick();
     castContext.emitCastState("CONNECTED");
-    assert.equal(button.textContent, "");
+    assert.equal(button.textContent, "cast");
     assert.equal(button.attributes["aria-label"], "Chromecast connected");
     assert.equal(button.classes.has("active"), true);
     assert.equal(button.disabled, false);
@@ -1522,8 +1525,9 @@ test("AirPlay-only shared control works before availability is reported and foll
     assert.equal(button.disabled, false, "picker is allowed before availability is reported");
     await tick();
     assert.equal(button.disabled, false);
-    assert.equal(button.textContent, "");
+    assert.equal(button.textContent, "cast");
     assert.equal(button.iconClass, "b2-airplay-icon");
+    assert.match(button.querySelector(".b2-control-label").innerHTML, /^<span class="b2-control-text">cast<\/span>\s*<svg/);
     assert.equal(button.iconAriaHidden, true);
     assert.equal(button.attributes["aria-label"], "AirPlay video");
     assert.equal(button.attributes.title, "AirPlay video");
@@ -1533,7 +1537,7 @@ test("AirPlay-only shared control works before availability is reported and foll
     assert.equal(button.disabled, true);
     player.video.webkitCurrentPlaybackTargetIsWireless = true;
     player.video.dispatch("webkitcurrentplaybacktargetiswirelesschanged");
-    assert.equal(button.textContent, "");
+    assert.equal(button.textContent, "cast");
     assert.equal(button.iconClass, "b2-airplay-icon");
     assert.equal(button.attributes["aria-label"], "AirPlay connected");
     assert.equal(button.classes.has("active"), true);

@@ -341,11 +341,14 @@ body.b2-pip-document {
 }
 
 #cast-video {
-    flex: 0 0 2.75rem;
-    width: 2.75rem;
-    min-width: 2.75rem;
     height: 2.5rem;
     padding: .5rem;
+}
+
+#cast-video .b2-control-label {
+    display: inline-flex;
+    align-items: center;
+    gap: .35rem;
 }
 
 .b2-airplay-icon,
