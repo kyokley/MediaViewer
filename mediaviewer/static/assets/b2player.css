@@ -182,6 +182,10 @@ body.b2-pip-document {
     display: inline-block;
 }
 
+#picture-in-picture[aria-pressed="false"] .b2-pip-enter {
+    display: inline-block;
+}
+
 .b2-pip-document #pip-mute { display: inline-grid; }
 
 .b2-pip-document .b2-control-group:not(.b2-transport-controls) > button:not(#pip-mute):not(#cast-captions-toggle):not(#picture-in-picture) {

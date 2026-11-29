@@ -59,7 +59,7 @@
       pipButton.setAttribute("title", label);
       pipButton.setAttribute("aria-pressed", String(inPip));
       const text = pipButton.querySelector(".b2-control-text");
-      if (text) text.textContent = inPip ? "Return to page" : "Picture in picture";
+      if (text) text.textContent = inPip ? "Return to page" : "pop out";
     };
     const restorePip = () => {
       if (!pipPlaceholder) return;
