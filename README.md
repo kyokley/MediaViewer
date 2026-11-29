@@ -7,7 +7,7 @@ MediaViewer uses [django-htmx](https://django-htmx.readthedocs.io/en/latest/)
 for server-rendered single-page navigation. Catalog, detail, request, settings,
 and player pages keep their existing URLs. Direct visits still render complete
 pages; HTMX navigation replaces the application content without reloading shared
-assets. Grid.js catalog search, sorting, and pagination remain AJAX-backed.
+assets. AG Grid catalog search, sorting, and infinite scrolling remain AJAX-backed.
 
 Authentication, passkeys, downloads, and external links retain native browser
 navigation. Form submissions retain Django CSRF protection and do not add write
@@ -48,21 +48,26 @@ Bootstrap Icons remains a separate dependency.
 Migration references: [Bootstrap AI guide](https://getbootstrap.com/docs/6.0/getting-started/ai/)
 and [v5-to-v6 migration guide](https://getbootstrap.com/docs/6.0/guides/migration/).
 
-## Grid.js tables
+## AG Grid tables
 
-Tables use Grid.js `6.2.0`. Catalog pages fetch server-side pages rather than
-loading the entire catalog or using virtual scrolling. The existing AJAX routes
-and row-action endpoints are unchanged; the frontend translates Grid.js queries
-to the catalog API's existing pagination, search, and sort parameters.
+Tables use AG Grid Community `36.3.0` and its Infinite Row Model, without
+Enterprise features. Every table has a scrollable, virtualized viewport instead
+of pagination controls. Catalogs fetch server-side blocks through the existing
+AJAX routes and search/sort parameters; row-action endpoints are unchanged.
 
-Catalog search and page preferences use best-effort local storage. Sorting starts
-with each page's default; previous table-library state is not migrated. Rendered
-rows are not stored in local storage.
+Collections and requests use local infinite datasources backed by their existing
+server-rendered rows. Those rows remain in browser memory, while AG Grid renders
+only the current viewport and its buffer. Collections keep local sorting;
+requests retain their vote and staff actions without search or sorting.
 
-Collections keep local sorting, and request tables retain their vote and staff
-actions without search or pagination. The episode table's bulk viewed controls
-apply only to the checkboxes on the rendered page. Grid instances and their
-render hooks are disposed before HTMX replaces the page.
+Catalog search uses best-effort local storage. Sorting starts with each page's
+default; previous table-library state and scroll positions are not restored.
+Row data is not stored in local storage.
+
+The episode table's bulk viewed controls affect rendered rows only, not all
+matching records. Action results are retained while cells are recycled, and
+table instances, requests, and cell popovers are disposed before HTMX replaces
+the page.
 
 ## TheTVDB filename inference
 

@@ -28,7 +28,7 @@
         </thead>
         <tbody>
             {% for media in medias %}
-                <tr>
+                <tr data-row-id="{% if media.is_tv %}tv{% else %}movie{% endif %}:{{ media.pk }}">
                     <td>
                         {% if media.poster.image %}
                             <a class="img-preview"
@@ -62,7 +62,7 @@
 
             prepareAjaxWaiterStatus($, '{{ is_staff }}');
             scrollSetup();
-            window.MediaViewerGrid.collection([[1, 'desc']]);
+            window.MediaViewerTable.collection([[1, 'desc']]);
         });
 
     </script>

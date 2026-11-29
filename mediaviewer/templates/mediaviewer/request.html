@@ -57,7 +57,7 @@
         </thead>
         <tbody>
             {% for item in items %}
-                <tr>
+                <tr data-row-id="request:{{ item.id }}">
                     <td>{{ item.name }}</td>
                     <td class="text-center">
                         <div id='numberOfVotes-{{ item.id }}'>{{ item.numberOfVotes }}</div>
@@ -100,7 +100,7 @@
         window.MediaViewerNavigation.registerPageInit(function(){
             csrf_token = '{{ csrf_token }}';
             preparePage($);
-            window.MediaViewerGrid.requests();
+            window.MediaViewerTable.requests();
 
             prepareAjaxWaiterStatus($, '{{ is_staff }}');
             scrollSetup();

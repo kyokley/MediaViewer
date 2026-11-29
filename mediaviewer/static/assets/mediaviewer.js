@@ -73,38 +73,49 @@ function configureTooltips($, root) {
 }
 
 function ajaxMovieCheckBox(file_ids, is_detail_page) {
-  update_payload = {
+  var update_payload = {
     csrfmiddlewaretoken: csrf_token,
     movies: {},
   };
 
-  file_ids.forEach((val, idx) => {
+  file_ids.forEach((val) => {
     var box = document.getElementsByName(val)[0];
+    if (!box || box.disabled) return;
     var checked = box.checked;
     update_payload["movies"][val] = checked;
-    box.setAttribute("disabled", "disabled");
   });
 
   _ajaxCheckBox(update_payload, "movie", is_detail_page);
 }
 
 function ajaxTVCheckBox(file_ids, is_detail_page) {
-  update_payload = {
+  var update_payload = {
     csrfmiddlewaretoken: csrf_token,
     media_files: {},
   };
 
-  file_ids.forEach((val, idx) => {
+  file_ids.forEach((val) => {
     var box = document.getElementsByName(val)[0];
+    if (!box || box.disabled) return;
     var checked = box.checked;
     update_payload["media_files"][val] = checked;
-    box.setAttribute("disabled", "disabled");
   });
 
   _ajaxCheckBox(update_payload, "media_file", is_detail_page);
 }
 
 function _ajaxCheckBox(update_payload, movie_or_media_file, is_detail_page) {
+  var group = movie_or_media_file === "movie" ? "movies" : "media_files";
+  var desiredStates = update_payload[group] || {};
+  if (Object.keys(desiredStates).length === 0) return;
+
+  var table = window.MediaViewerTable;
+  var handled = Boolean(
+    table && typeof table.updateViewed === "function" &&
+      table.updateViewed(group, desiredStates, "pending"),
+  );
+  if (!handled) setViewedFallbackDisabled(desiredStates, true);
+
   jQuery.ajax({
     url: "/mediaviewer/ajaxviewed/",
     type: "POST",
@@ -113,35 +124,31 @@ function _ajaxCheckBox(update_payload, movie_or_media_file, is_detail_page) {
     data: JSON.stringify(update_payload),
     success: function (json) {
       if (json.errmsg !== "") {
+        if (handled) table.updateViewed(group, desiredStates, "failed");
+        else setViewedFallbackDisabled(desiredStates, false);
         alert(json.errmsg);
       } else {
-        selectors = [];
-
-        if (movie_or_media_file === "movie") {
-          res_data = json.data["movies"];
-        } else {
-          res_data = json.data["media_files"];
-        }
+        var res_data = json.data[group];
+        var confirmedStates = {};
 
         for (let file_id in res_data) {
-          viewed = Boolean(res_data[file_id][0]);
+          confirmedStates[file_id] = Boolean(res_data[file_id]);
+        }
 
-          selectors.push("#saved-" + file_id);
+        if (handled) {
+          table.updateViewed(group, confirmedStates, "saved");
+          return;
+        }
+        setViewedFallbackDisabled(confirmedStates, false);
 
+        var selectors = Object.keys(confirmedStates).map(function (file_id) {
           var box = document.getElementsByName(file_id)[0];
-          box.removeAttribute("disabled");
-        }
+          if (box) box.checked = confirmedStates[file_id];
+          return "#saved-" + file_id;
+        });
+        if (selectors.length === 0) return;
 
-        var selector_str = "";
-        for (var i = 0; i < selectors.length; i++) {
-          if (i == selectors.length - 1) {
-            selector_str += selectors[i];
-          } else {
-            selector_str += selectors[i] + ",";
-          }
-        }
-
-        savedFields = $(selector_str);
+        var savedFields = $(selectors.join(","));
 
         var fadeOutLength;
         if (is_detail_page) {
@@ -149,7 +156,7 @@ function _ajaxCheckBox(update_payload, movie_or_media_file, is_detail_page) {
           savedFields.html("&nbsp;Saved");
         } else {
           fadeOutLength = 500;
-          savedFields.closest("tr").addClass("row-highlight");
+          savedFields.closest(".ag-row, tr").addClass("row-highlight");
         }
 
         savedFields.attr("style", "");
@@ -159,14 +166,25 @@ function _ajaxCheckBox(update_payload, movie_or_media_file, is_detail_page) {
           if (is_detail_page) {
             savedFields.html("");
           } else {
-            savedFields.closest("tr").removeClass("row-highlight");
+            savedFields.closest(".ag-row, tr").removeClass("row-highlight");
           }
         });
       }
     },
     error: function (xhr, errmsg, err) {
+      if (handled) table.updateViewed(group, desiredStates, "failed");
+      else setViewedFallbackDisabled(desiredStates, false);
       alert(xhr.status + ": " + xhr.responseText);
     },
+  });
+}
+
+function setViewedFallbackDisabled(states, disabled) {
+  Object.keys(states).forEach(function (file_id) {
+    var box = document.getElementsByName(file_id)[0];
+    if (!box) return;
+    if (disabled) box.setAttribute("disabled", "disabled");
+    else box.removeAttribute("disabled");
   });
 }
 
@@ -233,10 +251,20 @@ function callAjaxVote(name) {
       csrfmiddlewaretoken: csrf_token,
     },
     success: function (json) {
+      var table = window.MediaViewerTable;
+      var handled = Boolean(
+        table && typeof table.updateAction === "function" &&
+          table.updateAction("request", name, "vote", {
+            messageHtml: "Thanks for voting!",
+            votes: json.numberOfVotes,
+          }),
+      );
+      if (handled) return;
       var cell = document.getElementById("vote-" + json.requestid);
-      cell.outerHTML = "Thanks for voting!";
+      if (cell) cell.outerHTML = "Thanks for voting!";
       var numberOfVotes = json.numberOfVotes;
-      $("#numberOfVotes-" + json.requestid)[0].innerHTML = numberOfVotes;
+      var votesCell = document.getElementById("numberOfVotes-" + json.requestid);
+      if (votesCell) votesCell.innerHTML = numberOfVotes;
     },
     error: function (xhr, errmsg, err) {
       alert(xhr.status + ": " + xhr.responseText);
@@ -255,9 +283,15 @@ function callDoneButton(name) {
     },
     success: function (json) {
       if (json.errmsg === "") {
+        var table = window.MediaViewerTable;
+        var handled = Boolean(
+          table && typeof table.updateAction === "function" &&
+            table.updateAction("request", name, "done", { messageHtml: json.message }),
+        );
+        if (handled) return;
         var query = "done-" + json.requestid;
         var cell = document.getElementById(query);
-        cell.outerHTML = json.message;
+        if (cell) cell.outerHTML = json.message;
       } else {
         alert(json.errmsg);
       }
@@ -279,9 +313,15 @@ function callGiveUpButton(name) {
     },
     success: function (json) {
       if (json.errmsg === "") {
+        var table = window.MediaViewerTable;
+        var handled = Boolean(
+          table && typeof table.updateAction === "function" &&
+            table.updateAction("request", name, "giveup", { messageHtml: json.message }),
+        );
+        if (handled) return;
         var query = "giveup-" + json.requestid;
         var cell = document.getElementById(query);
-        cell.outerHTML = json.message;
+        if (cell) cell.outerHTML = json.message;
       } else {
         alert(json.errmsg);
       }
@@ -310,8 +350,15 @@ function reportButtonClick(id, type) {
       if (json.errmsg !== "") {
         alert(json.errmsg);
       } else {
+        var entity = type === "movie" ? "movie" : "media_file";
+        var table = window.MediaViewerTable;
+        var handled = Boolean(
+          table && typeof table.updateAction === "function" &&
+            table.updateAction(entity, id, "report", { messageHtml: "Report Submitted" }),
+        );
+        if (handled) return;
         var cell = document.getElementsByName("report-" + json.reportid)[0];
-        cell.outerHTML = "Report Submitted";
+        if (cell) cell.outerHTML = "Report Submitted";
       }
     },
     error: function (xhr, errmsg, err) {

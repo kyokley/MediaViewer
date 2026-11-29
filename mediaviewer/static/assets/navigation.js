@@ -79,8 +79,8 @@
     if (disposedTransition) return;
     disposedTransition = true;
     hideOutgoingModals();
-    if (window.MediaViewerGrid && window.MediaViewerGrid.dispose)
-      window.MediaViewerGrid.dispose(root());
+    if (window.MediaViewerTable && window.MediaViewerTable.dispose)
+      window.MediaViewerTable.dispose(root());
     epoch += 1;
     window.__mediaViewerPageEpoch = epoch;
     initializers = [];

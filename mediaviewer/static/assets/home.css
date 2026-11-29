@@ -111,7 +111,7 @@ body{
 #id_email{
     margin-top: 10px;
 }
-/* Tables and Grid.js */
+/* Tables and AG Grid */
 .table {
     width: 90%;
     margin: auto;
@@ -122,7 +122,9 @@ body{
     width: 90%;
     max-width: 100%;
     min-width: 0;
+    height: 450px;
     margin: 0 auto 8px;
+    overflow: auto;
 }
 
 .media-grid > .table {
@@ -130,149 +132,47 @@ body{
     margin: 0;
 }
 
+.media-table-search-label,
+.media-table-search {
+    display: block;
+    width: 90%;
+    margin-right: auto;
+    margin-left: auto;
+}
+
+.media-table-search {
+    margin-bottom: .75rem;
+}
+
+.media-table-search:focus-visible {
+    outline: var(--bs-focus-ring);
+    outline-offset: var(--bs-focus-ring-offset);
+}
+
 .media-grid-toolbar {
     width: 90%;
     margin: 0 auto .75rem;
 }
 
-.media-grid .gridjs-container {
-    display: block;
+.media-grid > .ag-root-wrapper,
+.media-grid .ag-root-wrapper {
     width: 100%;
-    min-width: 0;
-    padding: 0;
-    overflow: visible;
-    color: var(--bs-fg-body);
-}
-
-.media-grid .gridjs-wrapper {
-    width: 100%;
-    max-width: 100%;
-    overflow: auto;
+    height: 100%;
     border: 1px solid var(--bs-border-color);
     border-radius: var(--bs-radius-7);
     box-shadow: var(--bs-box-shadow);
 }
 
-.media-grid table.gridjs-table {
-    width: 100%;
-    max-width: 100%;
-    min-width: 100%;
-    margin: 0;
-    color: var(--bs-fg-body);
-    background: var(--bs-bg-body);
-    border-collapse: collapse;
-}
-
-.media-grid .gridjs-th {
-    padding: .5rem .625rem;
-    color: var(--bs-fg-body);
-    background: var(--bs-bg-1);
-    border: 1px solid var(--bs-border-color);
-    border-top: 0;
-}
-
-.media-grid .gridjs-th-fixed {
-    box-shadow: 0 1px 0 var(--bs-border-color);
-}
-
-.media-grid .gridjs-tbody {
-    background: var(--bs-bg-body);
-}
-
-.media-grid .gridjs-td {
-    padding: .5rem .625rem;
-    color: var(--bs-fg-body);
-    background: var(--bs-bg-body);
-    border: 1px solid var(--bs-border-color);
-    border-style: solid;
-}
-
-.media-grid .gridjs-tr:nth-child(odd) .gridjs-td {
-    background: var(--bs-bg-1);
-}
-
-.media-grid .gridjs-tr:hover .gridjs-td,
-.media-grid .gridjs-th-sort:hover,
-.media-grid .gridjs-th-sort:focus {
-    background: var(--bs-bg-2);
-}
-
-.media-grid .gridjs-footer {
-    padding: .75rem 1rem;
-    color: var(--bs-fg-body);
-    background: var(--bs-bg-1);
-    border-color: var(--bs-border-color);
-    box-shadow: var(--bs-box-shadow);
-}
-
-.media-grid .gridjs-pagination {
-    color: var(--bs-fg-body);
-}
-
-.media-grid .gridjs-summary {
-    color: var(--bs-fg-2);
-}
-
-.media-grid .gridjs-pages button {
-    padding: .375rem .75rem;
-    color: var(--bs-fg-body);
-    background: var(--bs-bg-body);
-    border-color: var(--bs-border-color);
-}
-
-.media-grid .gridjs-pages button:hover,
-.media-grid .gridjs-pages button.gridjs-currentPage {
-    color: var(--bs-fg-body);
-    background: var(--bs-bg-2);
-}
-
-.media-grid .gridjs-pages button:disabled {
-    color: var(--bs-fg-3);
-    background: var(--bs-bg-1);
-}
-
-.media-grid input.gridjs-input {
-    padding: .375rem .75rem;
-    color: var(--bs-fg-body);
-    background: var(--bs-bg-body);
-    border-color: var(--bs-border-color);
-    border-radius: var(--bs-radius-5);
-    font: inherit;
-}
-
-.media-grid input.gridjs-input::placeholder {
-    color: var(--bs-fg-3);
-}
-
-.media-grid :is(button, input):focus-visible {
-    outline: var(--bs-focus-ring);
-    outline-offset: var(--bs-focus-ring-offset);
-}
-
-.media-grid-catalog table.gridjs-table {
-    min-width: 640px;
-}
-
-.media-grid-requests table.gridjs-table {
-    min-width: 600px;
-}
-
-html[data-bs-theme="dark"] .media-grid button.gridjs-sort {
-    filter: invert(1);
+.media-grid .ag-row.row-highlight .ag-cell {
+    background-color: var(--bs-primary-base) !important;
 }
 
 @media (max-width: 575.98px) {
     .media-grid,
-    .media-grid-toolbar {
+    .media-grid-toolbar,
+    .media-table-search-label,
+    .media-table-search {
         width: 100%;
-    }
-
-    .media-grid .gridjs-footer {
-        padding: .625rem;
-    }
-
-    .media-grid .gridjs-pagination .gridjs-pages button {
-        padding: .375rem .5rem;
     }
 }
 
