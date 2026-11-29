@@ -2,17 +2,12 @@ const passkey_client = new Passwordless.Client({
   apiKey: "mediaviewer:public:8cd7916568ca470cb0738f8ce8d20f18",
 });
 
-var tableElement;
 var csrf_token;
 var didScroll;
 var lastScrollTop = 0;
 var delta = 10;
 var viewedCheckboxColumn = 3;
 window.__mediaViewerPageEpoch = window.__mediaViewerPageEpoch || 0;
-
-function pageEpochCurrent(epoch) {
-  return epoch === window.__mediaViewerPageEpoch;
-}
 
 var alertMessageHandlers = new WeakMap();
 var closedAlertMessages = new WeakSet();
@@ -71,164 +66,10 @@ function setHomeFormSubmit($) {
   });
 }
 
-function sleep(time) {
-  return new Promise((resolve) => setTimeout(resolve, time));
-}
-
-function prepareDataTable($, sortOrder, table_data_page, filter_id) {
-  if ($.fn.DataTable && $.fn.DataTable.isDataTable("#myTable")) {
-    return;
-  }
-  if (filter_id) {
-    var ajax_path =
-      "/mediaviewer/ajax/" + table_data_page + "/" + String(filter_id) + "/";
-  } else {
-    var ajax_path = "/mediaviewer/ajax/" + table_data_page + "/";
-  }
-
-  dt_config = dataTableConfig($, sortOrder, table_data_page, ajax_path);
-
-  new DataTable("#myTable", dt_config);
-}
-
-function dataTableConfig($, sortOrder, table_data_page, ajax_path) {
-  var drawEpoch = window.__mediaViewerPageEpoch;
-  dt_config = {
-    order: sortOrder,
-    autoWidth: true,
-    columnDefs: [
-      {
-        targets: "nosort",
-        orderable: false,
-      },
-    ],
-    drawCallback: function (settings) {
-      if (window.htmx) {
-        window.htmx.process(settings.nTable);
-      }
-      if (pageEpochCurrent(drawEpoch)) configureTooltips($, settings.nTable);
-    },
-    stateSave: true,
-    createdRow: function (row, data, index) {
-      $(row).addClass("base-row");
-    },
-  };
-
-  dt_config.scroller = {
-    loadingIndicator: true,
-  };
-  dt_config.scrollY = 450;
-  dt_config.scrollX = true;
-  dt_config.scrollCollapse = false;
-  dt_config.deferRender = false;
-  dt_config.pageLength = 15;
-
-  dt_config.serverSide = true;
-  dt_config.ajax = {
-    url: ajax_path,
-    dataSrc: function (json) {
-      sleep(2000).then(() => {
-        if (pageEpochCurrent(drawEpoch)) {
-          configureTooltips($);
-        }
-      });
-      return json.data;
-    },
-  };
-
-  var responsive_priorities = [];
-  if (table_data_page == "ajaxtvshows") {
-    dt_config.buttons = [
-      {
-        text: "Clear All Viewed",
-        action: function (e, dt, node, config) {
-          var update_payload = {
-            media_files: {},
-          };
-          selected_rows = $(".viewed-checkbox:checked").get();
-          file_ids = [];
-
-          for (var i = 0; i < selected_rows.length; i++) {
-            elem = selected_rows[i];
-            file_ids.push(elem.name);
-            elem.removeAttribute("checked");
-            elem.checked = false;
-            update_payload["media_files"][elem.name] = false;
-          }
-
-          _ajaxCheckBox(update_payload, "media_file", false);
-        },
-      },
-      {
-        text: "Mark All Viewed",
-        action: function (e, dt, node, config) {
-          var update_payload = {
-            media_files: {},
-          };
-          selected_rows = $(".viewed-checkbox:not(:checked)").get();
-          file_ids = [];
-
-          for (var i = 0; i < selected_rows.length; i++) {
-            elem = selected_rows[i];
-            file_ids.push(elem.name);
-            elem.setAttribute("checked", "true");
-            elem.checked = true;
-            update_payload["media_files"][elem.name] = true;
-          }
-          _ajaxCheckBox(update_payload, "media_file", false);
-        },
-      },
-    ];
-    dt_config.dom = 'frtip<"row justify-content-center" <"col-auto" B>>';
-
-    responsive_priorities = [{ responsivePriority: 500, target: 1 }];
-  } else if (table_data_page == "ajaxtvshowssummary") {
-    responsive_priorities = [{ responsivePriority: 1, target: 0 }];
-  } else if (table_data_page == "ajaxmovierows") {
-    responsive_priorities = [{ responsivePriority: 500, target: 1 }];
-  } else {
-    console.log("This shouldn't be possible!");
-    console.log(table_data_page);
-  }
-
-  for (var i = 0; i < responsive_priorities.length; i++) {
-    dt_config.columnDefs.push(responsive_priorities[i]);
-  }
-  return dt_config;
-}
-
 function configureTooltips($, root) {
   if (window.MediaViewerUI) {
     window.MediaViewerUI.configurePopovers(root || document);
   }
-}
-
-function prepareTableForRequests($) {
-  tableElement = $("#myTable");
-
-  if ($.fn.DataTable && $.fn.DataTable.isDataTable(tableElement[0])) {
-    return;
-  }
-  tableElement.dataTable({
-    stateSave: true,
-    autoWidth: true,
-    paginate: false,
-    ordering: false,
-    info: false,
-    searching: false,
-    responsive: {
-      details: true,
-    },
-    columnDefs: [
-      {
-        className: "control",
-        orderable: false,
-      },
-      { responsivePriority: 1, target: 0 },
-      { responsivePriority: 500, target: 1 },
-      { responsivePriority: 1, target: 2 },
-    ],
-  });
 }
 
 function ajaxMovieCheckBox(file_ids, is_detail_page) {
@@ -308,7 +149,7 @@ function _ajaxCheckBox(update_payload, movie_or_media_file, is_detail_page) {
           savedFields.html("&nbsp;Saved");
         } else {
           fadeOutLength = 500;
-          savedFields.parent().parent().parent().addClass("row-highlight");
+          savedFields.closest("tr").addClass("row-highlight");
         }
 
         savedFields.attr("style", "");
@@ -318,7 +159,7 @@ function _ajaxCheckBox(update_payload, movie_or_media_file, is_detail_page) {
           if (is_detail_page) {
             savedFields.html("");
           } else {
-            savedFields.parent().parent().parent().removeClass("row-highlight");
+            savedFields.closest("tr").removeClass("row-highlight");
           }
         });
       }

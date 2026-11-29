@@ -39,6 +39,7 @@
     </form>
 {% endblock %}
 {% block main %}
+    <div id="media-grid" class="media-grid media-grid-requests" role="region" aria-label="Requests">
     <table id="myTable"
            class="display table table-{{ theme }} table-striped table-hover nowrap"
            width="100">
@@ -99,7 +100,7 @@
         window.MediaViewerNavigation.registerPageInit(function(){
             csrf_token = '{{ csrf_token }}';
             preparePage($);
-            prepareTableForRequests($);
+            window.MediaViewerGrid.requests();
 
             prepareAjaxWaiterStatus($, '{{ is_staff }}');
             scrollSetup();

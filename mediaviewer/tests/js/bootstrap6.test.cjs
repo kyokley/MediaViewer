@@ -202,44 +202,6 @@ test("Slick carousel initialization and teardown use the Bootstrap-independent h
     assert.match(navigationSource, /\$\("#recent-carousel\.slick-initialized"\)\.slick\("unslick"\)/);
 });
 
-test("DataTables draw configures current-row popovers synchronously and rejects stale epochs", () => {
-    const dataTableStart = applicationSource.indexOf("function dataTableConfig(");
-    const tooltipsStart = applicationSource.indexOf("function configureTooltips(", dataTableStart);
-    const requestsStart = applicationSource.indexOf("function prepareTableForRequests(", tooltipsStart);
-    assert.ok(dataTableStart >= 0 && tooltipsStart > dataTableStart && requestsStart > tooltipsStart);
-    const functions = applicationSource.slice(dataTableStart, requestsStart);
-    const configuredRoots = [];
-    const processedRoots = [];
-    const window = {
-        __mediaViewerPageEpoch: 7,
-        MediaViewerUI: { configurePopovers: (root) => configuredRoots.push(root) },
-        htmx: { process: (root) => processedRoots.push(root) },
-    };
-    const document = {};
-    const context = vm.createContext({
-        window,
-        document,
-        pageEpochCurrent: (epoch) => epoch === window.__mediaViewerPageEpoch,
-        sleep: () => {
-            throw new Error("draw callback must not defer popover setup");
-        },
-    });
-    vm.runInContext(functions, context);
-
-    const currentTable = {};
-    const currentConfig = context.dataTableConfig(() => {}, [], "ajaxmovierows", "/rows/");
-    currentConfig.drawCallback({ nTable: currentTable });
-    assert.deepEqual(configuredRoots, [currentTable]);
-    assert.deepEqual(processedRoots, [currentTable]);
-
-    const staleTable = {};
-    const staleConfig = context.dataTableConfig(() => {}, [], "ajaxmovierows", "/rows/");
-    window.__mediaViewerPageEpoch += 1;
-    staleConfig.drawCallback({ nTable: staleTable });
-    assert.equal(configuredRoots.length, 1);
-    assert.deepEqual(processedRoots, [currentTable, staleTable]);
-});
-
 test("native alert close handler posts once after repeated binding", () => {
     const listeners = new Map();
     const alert = {

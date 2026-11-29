@@ -7,7 +7,7 @@ MediaViewer uses [django-htmx](https://django-htmx.readthedocs.io/en/latest/)
 for server-rendered single-page navigation. Catalog, detail, request, settings,
 and player pages keep their existing URLs. Direct visits still render complete
 pages; HTMX navigation replaces the application content without reloading shared
-assets. Existing DataTables search, sorting, and scrolling remain AJAX-backed.
+assets. Grid.js catalog search, sorting, and pagination remain AJAX-backed.
 
 Authentication, passkeys, downloads, and external links retain native browser
 navigation. Form submissions retain Django CSRF protection and do not add write
@@ -43,12 +43,26 @@ as the deployment image does. Bootstrap's bundled ES module is loaded through
 the application UI bridge; page initialization waits for it to be ready.
 Do not load Bootstrap 5 JavaScript or jQuery Bootstrap plugins alongside it.
 
-DataTables uses its official default styling adapters because Bootstrap 6
-adapters are not published. Its core, Buttons, and Scroller engines retain their
-existing versions. Bootstrap Icons remains a separate dependency.
+Bootstrap Icons remains a separate dependency.
 
 Migration references: [Bootstrap AI guide](https://getbootstrap.com/docs/6.0/getting-started/ai/)
 and [v5-to-v6 migration guide](https://getbootstrap.com/docs/6.0/guides/migration/).
+
+## Grid.js tables
+
+Tables use Grid.js `6.2.0`. Catalog pages fetch server-side pages rather than
+loading the entire catalog or using virtual scrolling. The existing AJAX routes
+and row-action endpoints are unchanged; the frontend translates Grid.js queries
+to the catalog API's existing pagination, search, and sort parameters.
+
+Catalog search and page preferences use best-effort local storage. Sorting starts
+with each page's default; previous table-library state is not migrated. Rendered
+rows are not stored in local storage.
+
+Collections keep local sorting, and request tables retain their vote and staff
+actions without search or pagination. The episode table's bulk viewed controls
+apply only to the checkboxes on the rendered page. Grid instances and their
+render hooks are disposed before HTMX replaces the page.
 
 ## TheTVDB filename inference
 

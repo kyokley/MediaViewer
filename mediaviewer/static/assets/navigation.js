@@ -79,6 +79,8 @@
     if (disposedTransition) return;
     disposedTransition = true;
     hideOutgoingModals();
+    if (window.MediaViewerGrid && window.MediaViewerGrid.dispose)
+      window.MediaViewerGrid.dispose(root());
     epoch += 1;
     window.__mediaViewerPageEpoch = epoch;
     initializers = [];
@@ -87,10 +89,6 @@
     var $ = window.jQuery;
     if (!$) return;
     $("#recent-carousel.slick-initialized").slick("unslick");
-    if ($.fn.DataTable)
-      $(".dataTable").each(function () {
-        if ($.fn.DataTable.isDataTable(this)) $(this).DataTable().destroy();
-      });
   }
   function applyRootMetadata(target, source) {
     if (target !== source) {
