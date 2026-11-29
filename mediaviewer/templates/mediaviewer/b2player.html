@@ -37,10 +37,12 @@
                      role="status"
                      aria-live="polite"
                      data-loading="true">Loading video…</div>
-                <label class="b2-pip-timeline" for="pip-timeline" hidden>
-                    <span class="visually-hidden">Seek video</span>
+                <div class="b2-pip-timeline" hidden>
+                    <span class="b2-pip-time-current" id="pip-current-time" aria-hidden="true">0:00</span>
+                    <label for="pip-timeline" class="visually-hidden">Seek video</label>
                     <input id="pip-timeline" type="range" min="0" max="0" value="0" step="0.1" disabled aria-label="Seek video">
-                </label>
+                    <span class="b2-pip-time-duration" id="pip-duration" aria-hidden="true">--:--</span>
+                </div>
             </div>
             <div class="b2-player-tools">
                 <div class="b2-control-group b2-transport-controls"

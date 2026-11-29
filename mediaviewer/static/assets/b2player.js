@@ -35,6 +35,8 @@
     const pipButton = document.getElementById("picture-in-picture");
     const pipTimeline = document.getElementById("pip-timeline");
     const pipTimelineLabel = pipTimeline?.closest(".b2-pip-timeline");
+    const pipCurrentTime = document.getElementById("pip-current-time");
+    const pipDuration = document.getElementById("pip-duration");
     const pipMuteButton = document.getElementById("pip-mute");
     const pipVolume = document.getElementById("pip-volume");
     const pipVolumeLabel = pipVolume?.closest(".b2-pip-volume");
@@ -196,11 +198,26 @@
       if (!pipTimeline) return;
       const duration = video.duration;
       const usableDuration = Number.isFinite(duration) && duration > 0;
+      const formatTime = (time) => {
+        const seconds = Math.floor(Math.max(0, Number.isFinite(time) ? time : 0));
+        const hours = Math.floor(seconds / 3600);
+        const minutes = Math.floor((seconds % 3600) / 60);
+        const remainingSeconds = seconds % 60;
+        return hours > 0
+          ? `${hours}:${String(minutes).padStart(2, "0")}:${String(remainingSeconds).padStart(2, "0")}`
+          : `${minutes}:${String(remainingSeconds).padStart(2, "0")}`;
+      };
       pipTimeline.disabled = castRemoteActive || !usableDuration;
       pipTimeline.max = usableDuration ? String(duration) : "0";
-      pipTimeline.value = usableDuration && Number.isFinite(video.currentTime)
-        ? String(Math.min(duration, Math.max(0, video.currentTime)))
-        : "0";
+      const currentTime = Number.isFinite(video.currentTime)
+        ? Math.max(0, usableDuration ? Math.min(duration, video.currentTime) : video.currentTime)
+        : 0;
+      pipTimeline.value = usableDuration ? String(currentTime) : "0";
+      if (pipCurrentTime) pipCurrentTime.textContent = formatTime(currentTime);
+      if (pipDuration)
+        pipDuration.textContent = Number.isFinite(duration) && duration >= 0
+          ? formatTime(duration)
+          : "--:--";
     };
     const updatePipMuteButton = () => {
       if (Number.isFinite(video.volume) && video.volume > 0)
@@ -227,6 +244,7 @@
       const requestedTime = Number(pipTimeline.value);
       if (alive() && !castRemoteActive && Number.isFinite(duration) && duration > 0 && Number.isFinite(requestedTime))
         video.currentTime = Math.min(duration, Math.max(0, requestedTime));
+      updatePipTimeline();
     });
     listen(pipMuteButton, "click", () => {
       if (!alive() || castRemoteActive) return;
@@ -250,6 +268,9 @@
     listen(video, "volumechange", updatePipMuteButton);
     listen(video, "timeupdate", updatePipTimeline);
     listen(video, "durationchange", updatePipTimeline);
+    listen(video, "loadedmetadata", updatePipTimeline);
+    listen(video, "seeking", updatePipTimeline);
+    listen(video, "seeked", updatePipTimeline);
     const setLoading = (loading) => {
       if (loading) status.setAttribute("data-loading", "true");
       else status.removeAttribute("data-loading");
