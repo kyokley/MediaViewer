@@ -85,10 +85,20 @@ body.b2-pip-document {
     pointer-events: auto;
 }
 
+/* Keep native captions clear of the PiP timeline and its hover timestamp. */
+.b2-pip-document:hover video::-webkit-media-text-track-container,
+.b2-pip-document:has(.b2-player-tools :focus-visible) video::-webkit-media-text-track-container {
+    transform: translateY(-6.25rem);
+}
+
 @media (hover: none) {
     .b2-pip-document .b2-player-tools {
         opacity: 1;
         pointer-events: auto;
+    }
+
+    .b2-pip-document video::-webkit-media-text-track-container {
+        transform: translateY(-6.25rem);
     }
 }
 

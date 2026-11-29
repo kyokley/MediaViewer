@@ -414,6 +414,11 @@ test("Document Picture-in-Picture custom controls and stylesheet hooks exist", (
     assert.match(template, /id="pip-volume"[^>]*type="range"/);
 });
 
+test("Document Picture-in-Picture lifts native captions whenever overlay controls are visible", () => {
+    assert.match(styles, /\.b2-pip-document:hover video::-webkit-media-text-track-container,\s*\.b2-pip-document:has\(\.b2-player-tools :focus-visible\) video::-webkit-media-text-track-container\s*\{[^}]*transform:\s*translateY\(-6\.25rem\)/);
+    assert.match(styles, /@media\s*\(hover:\s*none\)\s*\{[^}]*\}[^}]*\.b2-pip-document video::-webkit-media-text-track-container\s*\{[^}]*transform:\s*translateY\(-6\.25rem\)/);
+});
+
 test("Document Picture-in-Picture moves the existing player and restores it on close or pagehide", async () => {
     assert.match(template, /<button\b[^>]*id="picture-in-picture"/);
     const pipWindow = {
