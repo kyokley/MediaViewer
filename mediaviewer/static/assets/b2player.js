@@ -37,6 +37,7 @@
     const pipTimelineLabel = pipTimeline?.closest(".b2-pip-timeline");
     const pipCurrentTime = document.getElementById("pip-current-time");
     const pipDuration = document.getElementById("pip-duration");
+    const pipHoverTime = document.getElementById("pip-hover-time");
     const pipMuteButton = document.getElementById("pip-mute");
     const pipVolume = document.getElementById("pip-volume");
     const pipVolumeLabel = pipVolume?.closest(".b2-pip-volume");
@@ -45,11 +46,16 @@
     let pipPlaceholder = null;
     let pipToolsPlaceholder = null;
     let pipTimelinePlaceholder = null;
+    let pipHoverClientX = null;
     let previousVideoControls = video.controls;
     let lastNonzeroVolume = Number.isFinite(video.volume) && video.volume > 0
       ? video.volume
       : 1;
     let pipRequestPending = false;
+    const hidePipHoverTime = () => {
+      pipHoverClientX = null;
+      if (pipHoverTime) pipHoverTime.hidden = true;
+    };
     const pipSupported =
       typeof pipApi?.requestWindow === "function" && Boolean(playerCard);
     if (pipButton) pipButton.hidden = !pipSupported;
@@ -65,6 +71,7 @@
     };
     const restorePip = () => {
       if (!pipPlaceholder) return;
+      hidePipHoverTime();
       pipPlaceholder.parentNode?.insertBefore(playerCard, pipPlaceholder);
       pipPlaceholder.remove();
       pipPlaceholder = null;
@@ -194,30 +201,70 @@
       subtree: true,
     });
     resetStatusFade();
+    const formatPlayerTime = (time) => {
+      const seconds = Math.floor(Math.max(0, Number.isFinite(time) ? time : 0));
+      const hours = Math.floor(seconds / 3600);
+      const minutes = Math.floor((seconds % 3600) / 60);
+      const remainingSeconds = seconds % 60;
+      return hours > 0
+        ? `${hours}:${String(minutes).padStart(2, "0")}:${String(remainingSeconds).padStart(2, "0")}`
+        : `${minutes}:${String(remainingSeconds).padStart(2, "0")}`;
+    };
+    const updatePipHoverTime = (clientX = pipHoverClientX) => {
+      const duration = video.duration;
+      if (!pipHoverTime || !pipTimeline || clientX === null
+          || !Number.isFinite(duration) || duration <= 0
+          || !pipTimeline.ownerDocument.body.classList.contains("b2-pip-document")) {
+        hidePipHoverTime();
+        return;
+      }
+      const view = pipTimeline.ownerDocument.defaultView;
+      const rect = pipTimelineLabel.getBoundingClientRect();
+      const inputStyle = view.getComputedStyle(pipTimeline);
+      const inputRect = pipTimeline.getBoundingClientRect();
+      const rangeStyle = view.getComputedStyle(
+        pipTimeline,
+        view.CSS?.supports?.("-moz-appearance", "none")
+          ? "::-moz-range-thumb"
+          : "::-webkit-slider-thumb",
+      );
+      const computedThumbWidth = Number.parseFloat(rangeStyle.width);
+      const thumbWidth = Number.isFinite(computedThumbWidth)
+          && computedThumbWidth > 0 && computedThumbWidth < inputRect.width / 2
+        ? computedThumbWidth
+        : Math.min(16, inputRect.width / 2);
+      const start = inputRect.left + Number.parseFloat(inputStyle.borderLeftWidth || "0")
+        + Number.parseFloat(inputStyle.paddingLeft || "0") + thumbWidth / 2;
+      const end = inputRect.right - Number.parseFloat(inputStyle.borderRightWidth || "0")
+        - Number.parseFloat(inputStyle.paddingRight || "0") - thumbWidth / 2;
+      const progress = end > start
+        ? Math.max(0, Math.min(1, (clientX - start) / (end - start)))
+        : 0;
+      pipHoverClientX = clientX;
+      pipHoverTime.textContent = formatPlayerTime(duration * progress);
+      pipHoverTime.hidden = false;
+      const tooltipWidth = pipHoverTime.getBoundingClientRect().width;
+      const halfTooltip = tooltipWidth / 2;
+      const tooltipX = Math.max(halfTooltip, Math.min(rect.width - halfTooltip, clientX - rect.left));
+      pipHoverTime.style.left = `${tooltipX}px`;
+    };
     const updatePipTimeline = () => {
       if (!pipTimeline) return;
       const duration = video.duration;
       const usableDuration = Number.isFinite(duration) && duration > 0;
-      const formatTime = (time) => {
-        const seconds = Math.floor(Math.max(0, Number.isFinite(time) ? time : 0));
-        const hours = Math.floor(seconds / 3600);
-        const minutes = Math.floor((seconds % 3600) / 60);
-        const remainingSeconds = seconds % 60;
-        return hours > 0
-          ? `${hours}:${String(minutes).padStart(2, "0")}:${String(remainingSeconds).padStart(2, "0")}`
-          : `${minutes}:${String(remainingSeconds).padStart(2, "0")}`;
-      };
       pipTimeline.disabled = castRemoteActive || !usableDuration;
       pipTimeline.max = usableDuration ? String(duration) : "0";
       const currentTime = Number.isFinite(video.currentTime)
         ? Math.max(0, usableDuration ? Math.min(duration, video.currentTime) : video.currentTime)
         : 0;
       pipTimeline.value = usableDuration ? String(currentTime) : "0";
-      if (pipCurrentTime) pipCurrentTime.textContent = formatTime(currentTime);
+      if (pipCurrentTime) pipCurrentTime.textContent = formatPlayerTime(currentTime);
       if (pipDuration)
         pipDuration.textContent = Number.isFinite(duration) && duration >= 0
-          ? formatTime(duration)
+          ? formatPlayerTime(duration)
           : "--:--";
+      if (!usableDuration) hidePipHoverTime();
+      else if (pipHoverClientX !== null) updatePipHoverTime();
     };
     const updatePipMuteButton = () => {
       if (Number.isFinite(video.volume) && video.volume > 0)
@@ -233,7 +280,7 @@
       pipMuteButton.setAttribute("aria-label", label);
       pipMuteButton.setAttribute("title", label);
       pipMuteButton.setAttribute("aria-pressed", String(muted));
-      if (pipVolume) pipVolume.disabled = castRemoteActive;
+      if (pipVolume) pipVolume.disabled = castRemoteActive || muted;
     };
     const updatePipLocalControls = () => {
       updatePipTimeline();
@@ -245,6 +292,18 @@
       if (alive() && !castRemoteActive && Number.isFinite(duration) && duration > 0 && Number.isFinite(requestedTime))
         video.currentTime = Math.min(duration, Math.max(0, requestedTime));
       updatePipTimeline();
+    });
+    listen(pipTimeline, "pointermove", (event) => {
+      if (event.pointerType === "touch") {
+        hidePipHoverTime();
+        return;
+      }
+      updatePipHoverTime(event.clientX);
+    });
+    listen(pipTimeline, "pointerleave", hidePipHoverTime);
+    listen(pipTimeline, "pointercancel", hidePipHoverTime);
+    listen(pipTimeline, "pointerdown", (event) => {
+      if (event.pointerType === "touch") hidePipHoverTime();
     });
     listen(pipMuteButton, "click", () => {
       if (!alive() || castRemoteActive) return;
@@ -1230,7 +1289,7 @@
       updatePlaybackButton();
       ended();
     });
-    listen(playPauseButton, "click", () => {
+    const togglePlayback = () => {
       if (!alive()) return;
       if (castRemoteActive) {
         controlRemotePlayback();
@@ -1277,6 +1336,18 @@
       } catch (_) {
         fail();
       }
+    };
+    listen(playPauseButton, "click", togglePlayback);
+    listen(video, "click", () => {
+      const ownerDocument = video.ownerDocument;
+      if (
+        !pipWindow ||
+        pipWindow.closed ||
+        ownerDocument !== pipWindow.document ||
+        !ownerDocument.body.classList.contains("b2-pip-document")
+      )
+        return;
+      togglePlayback();
     });
     function controlRemotePlayback() {
       const media = getRemoteMedia();
