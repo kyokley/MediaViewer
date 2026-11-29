@@ -481,6 +481,7 @@
       const label = enabled ? "Turn captions off" : "Turn captions on";
       castCaptionsButton?.setAttribute("aria-label", label);
       castCaptionsButton?.setAttribute("title", label);
+      castCaptionsButton?.classList.toggle("active", enabled);
     };
     let airplayAvailability = null;
     const airplaySupported =
@@ -548,6 +549,8 @@
         "aria-label",
         playing ? "Pause video" : "Play video",
       );
+      playPauseButton.setAttribute("aria-pressed", String(playing));
+      playPauseButton.classList.toggle("active", playing);
     };
     if (playPauseButton) {
       playPauseButton.disabled = true;

@@ -70,7 +70,7 @@ function createPlayer(fetcher = async () => ({ ok: true, json: async () => ({ of
         id, textContent: id === "cast-captions-toggle" ? "Captions: Off" : id === "play-pause" ? "Play" : id === "pip-mute" ? "Mute" : "", attributes: id === "player-status" ? { "data-loading": "true" } : id === "cast-captions-toggle" ? { "aria-pressed": "false" } : id === "play-pause" ? { "aria-label": "Play video" } : id === "cast-video" ? { "aria-label": "Choose playback device", title: "Choose playback device" } : {}, listeners: {}, hidden: id === "pip-mute", disabled: ["cast-captions-toggle", "play-pause", "cast-video"].includes(id), style: {}, value: id === "pip-volume" ? "1" : "0", max: id === "pip-volume" ? "1" : "0",
         classes: new Set(),
         classList: { toggle(name, enabled) { enabled ? this.owner.classes.add(name) : this.owner.classes.delete(name); } },
-         querySelector(selector) { return this.children?.[selector] || null; },
+          querySelector(selector) { return this.children?.[selector] || (selector === ".b2-control-text" ? this.children?.[".b2-control-label"]?.querySelector(selector) : null); },
          addEventListener(type, fn) { this.listeners[type] = fn; },
          removeEventListener(type, fn) { if (this.listeners[type] === fn) delete this.listeners[type]; },
          dispatch(type, event = {}) { return this.listeners[type]?.(event); },
@@ -86,10 +86,11 @@ function createPlayer(fetcher = async () => ({ ok: true, json: async () => ({ of
         click() { return this.listeners.click?.(); },
     }]));
     for (const element of Object.values(elements)) element.classList.owner = element;
-    for (const id of ["play-pause", "cast-captions-toggle", "binge-toggle", "cast-video", "picture-in-picture"]) {
+    for (const id of ["play-pause", "cast-captions-toggle", "pip-mute", "binge-toggle", "cast-video", "picture-in-picture"]) {
         const element = elements[id];
         if (!element) continue;
         const label = { setAttribute() {} };
+        label.querySelector = (selector) => selector === ".b2-control-text" ? label : null;
         Object.defineProperty(label, "textContent", {
             get() { return this._textContent; },
             set(value) {
@@ -112,7 +113,7 @@ function createPlayer(fetcher = async () => ({ ok: true, json: async () => ({ of
                 }
             },
         });
-        label.textContent = id === "play-pause" ? "Play" : id === "cast-captions-toggle" ? "Captions: Off" : "";
+        label.textContent = id === "play-pause" ? "Play" : id === "cast-captions-toggle" ? "Captions: Off" : id === "pip-mute" ? "Mute" : "";
         element.children = {
             ".b2-control-label": label,
             ".b2-control-size": { textContent: "", hidden: true },
@@ -377,12 +378,13 @@ function createPlayer(fetcher = async () => ({ ok: true, json: async () => ({ of
         fetch: (url, options = {}) => { requests.push({ url, options }); return url === "/media" && !configPatch.testMediaFetch ? Promise.resolve(media(configPatch.testMediaResponse)) : fetcher(url, options, requests.length - 1); },
         URLSearchParams,
         URL,
+        MutationObserver: class { observe() {} disconnect() {} },
         getComputedStyle() { return { backgroundColor: "rgb(0, 0, 0)" }; },
         setInterval(fn) { const id = nextInterval++; intervals.set(id, fn); return id; },
         clearInterval(id) { intervals.delete(id); },
     };
     vm.runInNewContext(source, context);
-    return { elements, video, requests, intervals, navigations, nextAnchorClicks, documentListeners, windowListeners, context, makeMediaSession, videoListeners: listeners, card, frame, tools, timelineLabel, volumeLabel, transportControls, main, originalParent, originalNextSibling, originalToolsNextSibling, originalTimelineNextSibling, originalVolumeNextSibling, pipWindow, stylesheet };
+    return { elements, video, requests, intervals, navigations, nextAnchorClicks, documentListeners, windowListeners, context, makeMediaSession, videoListeners: listeners, card, frame, tools, timelineLabel, volumeLabel, transportControls, optionControls, main, originalParent, originalNextSibling, originalToolsNextSibling, originalTimelineNextSibling, originalVolumeNextSibling, pipWindow, stylesheet };
 }
 
 const ok = (body = {}) => ({ ok: true, json: async () => body });
@@ -439,6 +441,9 @@ test("Document Picture-in-Picture moves the existing player and restores it on c
     const track = player.video.textTracks[0];
     player.video.currentTime = 37;
     player.video.paused = false;
+    const playPause = player.elements["play-pause"];
+    const captions = player.elements["cast-captions-toggle"];
+    assert.equal(captions.attributes["aria-pressed"], "false");
 
     await button.click();
     assert.equal(requests, 1);
@@ -452,6 +457,8 @@ test("Document Picture-in-Picture moves the existing player and restores it on c
     assert.equal(player.card.classList.contains("b2-player-card-pip"), true);
     assert.equal(player.video.controls, false);
     assert.equal(player.tools.parentNode, player.frame);
+    assert.equal(playPause.parentNode, player.transportControls, "PiP retains the existing play button in moved controls");
+    assert.equal(captions.parentNode, player.optionControls, "PiP retains the existing captions button in moved controls");
     assert.equal(timeline.disabled, false);
     timeline.value = "42";
     timeline.dispatch("input");
@@ -484,18 +491,27 @@ test("Document Picture-in-Picture moves the existing player and restores it on c
     assert.equal(timeline.disabled, false);
 
     player.video.paused = true;
+    player.video.dispatch("pause");
+    assert.equal(playPause.attributes["aria-pressed"], "false");
+    assert.equal(playPause.attributes["aria-label"], "Play video");
+    assert.equal(playPause.classes.has("active"), false);
     player.elements["play-pause"].click();
     await tick();
     assert.equal(player.video.paused, false, "existing play control remains active in PiP");
+    assert.equal(playPause.attributes["aria-pressed"], "true");
+    assert.equal(playPause.classes.has("active"), true);
     player.elements["play-pause"].click();
     assert.equal(player.video.paused, true, "existing pause control remains active in PiP");
+    assert.equal(playPause.attributes["aria-pressed"], "false");
+    assert.equal(playPause.classes.has("active"), false);
     player.elements["seek-back"].click();
     assert.equal(player.video.currentTime, 2, "existing backward seek remains active in PiP");
     player.elements["seek-forward"].click();
     assert.equal(player.video.currentTime, 12, "existing forward seek remains active in PiP");
-
     player.elements["cast-captions-toggle"].click();
     assert.equal(track.mode, "showing", "existing captions control updates the original native text track");
+    assert.equal(captions.attributes["aria-pressed"], "true");
+    assert.equal(captions.classes.has("active"), true);
     player.video.volume = 0.6;
     player.video.dispatch("volumechange");
     assert.equal(volume.value, "0.6", "volume range follows native volumechange events");
@@ -515,6 +531,9 @@ test("Document Picture-in-Picture moves the existing player and restores it on c
     volume.value = "invalid";
     volume.dispatch("input");
     assert.equal(Number.isFinite(player.video.volume), true, "invalid volume input never sets a nonfinite volume");
+    player.video.dispatch("play");
+    player.video.dispatch("ended");
+    assert.equal(playPause.attributes["aria-pressed"], "false", "ended media is not pressed");
 
     assert.equal(timeline.hidden, false);
     assert.equal(player.timelineLabel.hidden, false);
@@ -530,6 +549,10 @@ test("Document Picture-in-Picture moves the existing player and restores it on c
     assert.equal(pipWindow.closeCalls, 1);
     assert.equal(player.video.controls, true);
     assert.equal(player.tools.parentNode, player.card);
+    assert.equal(player.elements["play-pause"], playPause, "restoration keeps the same play button");
+    assert.equal(player.elements["cast-captions-toggle"], captions, "restoration keeps the same captions button");
+    assert.equal(playPause.parentNode, player.transportControls);
+    assert.equal(captions.attributes["aria-pressed"], "true");
     assert.equal(player.timelineLabel.hidden, true);
     assert.equal(player.tools.nextSibling, player.originalToolsNextSibling);
     assert.equal(player.timelineLabel.parentNode, player.frame);
@@ -685,7 +708,7 @@ test("playback button sits between seek controls and keeps its state icon", asyn
     assert.ok(controls.indexOf('id="play-pause"') < controls.indexOf('id="seek-forward"'));
     assert.ok(controls.indexOf('id="start-over"') < controls.indexOf('id="cast-captions-toggle"'));
     const markup = controls.match(/<button\b[^>]*id="play-pause"[^>]*>([\s\S]*?)<\/button>/)[0];
-    assert.match(markup, /class="b2-control-label"><i class="bi-play-fill" aria-hidden="true"><\/i>\s*Play<\/span>/);
+    assert.match(markup, /class="b2-control-label"><i class="bi-play-fill" aria-hidden="true"><\/i>\s*<span class="b2-control-text">Play<\/span><\/span>/);
     assert.match(markup, /class="b2-control-size" aria-hidden="true"><i class="bi-play-fill"><\/i>\s*Play<\/span>/);
     assert.match(markup, /class="b2-control-size" aria-hidden="true"><i class="bi-pause-fill"><\/i>\s*Pause<\/span>/);
     assert.match(styles, /\.b2-control-group > button\.btn\s*\{[^}]*display:\s*inline-grid[^}]*flex:\s*0 0 max-content[^}]*width:\s*max-content/);
@@ -702,14 +725,19 @@ test("playback button sits between seek controls and keeps its state icon", asyn
     await tick();
     assert.equal(button.textContent, "Play");
     assert.equal(button.iconClass, "bi-play-fill");
+    assert.equal(button.attributes["aria-pressed"], "false");
     assert.equal(button.iconAriaHidden, true);
     button.click();
     await tick();
     assert.equal(button.textContent, "Pause");
     assert.equal(button.iconClass, "bi-pause-fill");
     assert.equal(button.attributes["aria-label"], "Pause video");
+    assert.equal(button.attributes["aria-pressed"], "true");
+    assert.equal(button.classes.has("active"), true);
     player.video.dispatch("pause");
     assert.equal(button.textContent, "Play");
+    assert.equal(button.attributes["aria-pressed"], "false");
+    assert.equal(button.classes.has("active"), false);
     assert.equal(button.iconClass, "bi-play-fill");
 });
 
@@ -719,6 +747,8 @@ test("local play button waits for resume readiness and follows native playback e
     const button = player.elements["play-pause"];
     assert.equal(button.textContent, "Play");
     assert.equal(button.attributes["aria-label"], "Play video");
+    assert.equal(button.attributes["aria-pressed"], "false");
+    assert.equal(button.classes.has("active"), false);
     assert.equal(button.disabled, true);
     button.click();
     assert.equal(player.video.playCalls || 0, 0);
@@ -733,17 +763,25 @@ test("local play button waits for resume readiness and follows native playback e
     await tick();
     assert.equal(button.textContent, "Pause");
     assert.equal(button.attributes["aria-label"], "Pause video");
+    assert.equal(button.attributes["aria-pressed"], "true");
+    assert.equal(button.classes.has("active"), true);
     assert.equal(button.iconClass, "bi-pause-fill");
     assert.equal(button.iconAriaHidden, true);
     player.video.dispatch("pause");
+    assert.equal(button.attributes["aria-pressed"], "false");
+    assert.equal(button.classes.has("active"), false);
     assert.equal(button.textContent, "Play");
     assert.equal(button.iconClass, "bi-play-fill");
     player.video.currentTime = player.video.duration;
     player.video.dispatch("ended");
     assert.equal(button.textContent, "Play");
+    assert.equal(button.attributes["aria-pressed"], "false");
+    assert.equal(button.classes.has("active"), false);
     button.click();
     await tick();
     assert.equal(button.textContent, "Pause");
+    assert.equal(button.attributes["aria-pressed"], "true");
+    assert.equal(button.classes.has("active"), true);
     assert.equal(button.iconClass, "bi-pause-fill");
     assert.equal(player.video.currentTime, 0);
 });
@@ -785,18 +823,24 @@ test("Cast play pause follows matching receiver state without touching local pla
     assert.equal(button.iconClass, "bi-pause-fill");
     assert.equal(button.iconAriaHidden, true);
     assert.equal(button.attributes["aria-label"], "Pause video");
+    assert.equal(button.attributes["aria-pressed"], "true");
+    assert.equal(button.classes.has("active"), true);
     button.click();
     assert.deepEqual(remote.pauseCalls, [null]);
     assert.equal(button.textContent, "Pause", "success callback does not optimistically claim receiver state");
     remote.playerState = "PAUSED";
     remote.updateListener(true);
     assert.equal(button.textContent, "Play");
+    assert.equal(button.attributes["aria-pressed"], "false");
+    assert.equal(button.classes.has("active"), false);
     assert.equal(button.iconClass, "bi-play-fill");
     button.click();
     assert.deepEqual(remote.playCalls, [null]);
     remote.playerState = "BUFFERING";
     remote.updateListener(true);
     assert.equal(button.textContent, "Pause");
+    assert.equal(button.attributes["aria-pressed"], "true");
+    assert.equal(button.classes.has("active"), true);
     assert.equal(button.iconClass, "bi-pause-fill");
     assert.equal(player.video.playCalls || 0, 0);
     assert.equal(cast.session.loadCalls, 1);
@@ -1766,12 +1810,15 @@ test("Cast caption toggle selects subtitle tracks, preserves non-text tracks, an
     button.click();
     assert.deepEqual(Array.from(remote.editCalls[0].activeTrackIds), [9, 1]);
     assert.equal(button.getAttribute?.("aria-pressed") || button.attributes["aria-pressed"], "true");
+    assert.equal(button.classes.has("active"), true);
     await tick();
     assert.equal(player.requests.some((request) => request.url === "/captions" && requestBody(request).captions_enabled === "true"), true);
     button.click();
     assert.deepEqual(Array.from(remote.editCalls[1].activeTrackIds), [9]);
     await tick();
     assert.equal(button.textContent, "Captions: Off");
+    assert.equal(button.attributes["aria-pressed"], "false");
+    assert.equal(button.classes.has("active"), false);
 });
 
 test("Cast caption toggle stays visible without text tracks and reports failed commands", async () => {
@@ -1798,6 +1845,8 @@ test("Cast caption toggle stays visible without text tracks and reports failed c
     await tick();
     assert.equal(noTracks.elements["cast-captions-toggle"].hidden, false);
     assert.equal(noTracks.elements["cast-captions-toggle"].disabled, true);
+    assert.equal(noTracks.elements["cast-captions-toggle"].attributes["aria-pressed"], "false");
+    assert.equal(noTracks.elements["cast-captions-toggle"].classes.has("active"), false);
 });
 
 test("Cast command failure feedback is safe and clears after successful retries", async () => {
