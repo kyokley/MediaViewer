@@ -14,6 +14,10 @@ const deferred = () => {
     const promise = new Promise((res, rej) => { resolve = res; reject = rej; });
     return { promise, resolve, reject };
 };
+const spacebarEvent = (target, options = {}) => ({
+    key: " ", target, ...options, prevented: false,
+    preventDefault() { this.prevented = true; },
+});
 
 function createNode(tagName = "div") {
     const node = {
@@ -667,6 +671,95 @@ test("left and right arrows seek ten seconds in the main player and Document PiP
     player.context.document.getElementById = originalGetElementById;
     player.context.window.MediaViewerPlayer.dispose();
     assert.equal(typeof player.documentListeners.keydown, "undefined", "main listener is removed on disposal");
+});
+
+test("spacebar toggles playback in the main player and Document PiP without overriding focused controls", async () => {
+    const pipWindow = {
+        document: Object.assign(createNode("document"), { documentElement: createNode("html"), body: createNode("body"), head: createNode("head"), createElement(tag) { return createNode(tag); } }),
+        listeners: {}, addEventListener(type, fn) { this.listeners[type] = fn; },
+        close() {},
+    };
+    const player = createPlayer(async () => media(), {
+        testMediaFetch: true,
+        documentPictureInPicture: { requestWindow: async () => pipWindow },
+    });
+    const unavailable = spacebarEvent(player.video);
+    player.documentListeners.keydown(unavailable);
+    assert.equal(player.video.playCalls || 0, 0, "spacebar waits for playback readiness");
+    assert.equal(unavailable.prevented, false);
+    await tick();
+    player.video.dispatch("loadedmetadata");
+    await tick();
+
+    for (const inPip of [false, true]) {
+        if (inPip) await player.elements["picture-in-picture"].click();
+        const keydown = inPip ? pipWindow.document.listeners.keydown : player.documentListeners.keydown;
+        const play = spacebarEvent(player.video);
+        keydown(play);
+        await tick();
+        assert.equal(player.video.paused, false, "spacebar starts playback");
+        assert.equal(play.prevented, true, "spacebar prevents native toggling and page scrolling");
+        const repeat = spacebarEvent(player.video, { repeat: true });
+        keydown(repeat);
+        await tick();
+        assert.equal(player.video.paused, false, "holding spacebar does not repeatedly toggle");
+        assert.equal(repeat.prevented, true, "holding spacebar does not scroll the page");
+        const pause = spacebarEvent(player.video);
+        keydown(pause);
+        assert.equal(player.video.paused, true, "spacebar pauses playback");
+        assert.equal(pause.prevented, true);
+
+        const ignored = [
+            { defaultPrevented: true }, { altKey: true }, { ctrlKey: true },
+            { metaKey: true }, { shiftKey: true }, { key: "Enter" },
+            ...["INPUT", "TEXTAREA", "SELECT", "BUTTON", "A", "SUMMARY"].map(tagName => ({
+                target: { tagName: "SPAN", parentElement: { tagName } },
+            })),
+            { target: { isContentEditable: true } },
+            { target: { tagName: "SPAN", parentElement: { isContentEditable: true } } },
+        ];
+        for (const options of ignored) {
+            const event = spacebarEvent(player.video, options);
+            keydown(event);
+            await tick();
+            assert.equal(player.video.paused, true, "typing and native focused controls retain spacebar behavior");
+            assert.equal(event.prevented, false);
+        }
+    }
+    pipWindow.listeners.pagehide();
+    assert.equal(pipWindow.document.listeners.keydown, undefined);
+    player.documentListeners.keydown(spacebarEvent(player.video));
+    await tick();
+    assert.equal(player.video.paused, false, "main-page shortcut survives PiP restoration");
+    player.context.window.MediaViewerPlayer.dispose();
+    assert.equal(player.documentListeners.keydown, undefined);
+});
+
+test("spacebar routes playback to Chromecast and respects pending commands", async () => {
+    const player = createPlayer(async () => media(), {
+        testMediaFetch: true, remotePausePending: true,
+    });
+    await tick();
+    player.video.dispatch("loadedmetadata");
+    await tick();
+    const cast = player.context.window.cast;
+    cast.context.sessionListener({ sessionState: "SESSION_STARTED" });
+    await tick();
+    const remote = cast.session.getMediaSession();
+    const keydown = player.documentListeners.keydown;
+    const pause = spacebarEvent(player.video);
+    keydown(pause);
+    assert.deepEqual(remote.pauseCalls, [null]);
+    assert.equal(pause.prevented, true);
+    keydown(spacebarEvent(player.video));
+    assert.equal(remote.pauseCalls.length, 1, "pending pause cannot be duplicated");
+    remote.pauseSuccess();
+    remote.playerState = "PAUSED";
+    remote.updateListener(true);
+    keydown(spacebarEvent(player.video));
+    assert.deepEqual(remote.playCalls, [null]);
+    assert.equal(player.video.playCalls || 0, 0, "Chromecast spacebar never starts the local video");
+    assert.equal(player.video.paused, true);
 });
 
 test("Document Picture-in-Picture is hidden without API and tolerates rejection and rapid clicks", async () => {

@@ -75,7 +75,7 @@
     };
     const restorePip = () => {
       if (!pipPlaceholder) return;
-      pipKeyboardDocument?.removeEventListener("keydown", handleSeekKeydown);
+      pipKeyboardDocument?.removeEventListener("keydown", handlePlayerKeydown);
       pipKeyboardDocument = null;
       hidePipHoverTime();
       pipPlaceholder.parentNode?.insertBefore(playerCard, pipPlaceholder);
@@ -149,7 +149,7 @@
         pipPlaceholder = document.createComment("B2 player location");
         playerCard.parentNode.insertBefore(pipPlaceholder, playerCard);
         doc.body.append(playerCard);
-        doc.addEventListener("keydown", handleSeekKeydown);
+        doc.addEventListener("keydown", handlePlayerKeydown);
         pipKeyboardDocument = doc;
         if (playerTools) {
           pipToolsPlaceholder = document.createComment(
@@ -1472,7 +1472,7 @@
           ? Math.max(0, video.currentTime + delta)
           : Math.min(video.duration || Infinity, video.currentTime + delta);
     };
-    const handleSeekKeydown = (event) => {
+    const handlePlayerKeydown = (event) => {
       if (
         !alive() ||
         event.defaultPrevented ||
@@ -1483,10 +1483,14 @@
       )
         return;
       const key = event.key;
-      if (key !== "ArrowLeft" && key !== "ArrowRight") return;
-      const seekButton =
-        key === "ArrowLeft" ? seekBackButton : seekForwardButton;
-      if (seekButton?.disabled) return;
+      const isSpace = key === " ";
+      if (!isSpace && key !== "ArrowLeft" && key !== "ArrowRight") return;
+      const controlButton = isSpace
+        ? playPauseButton
+        : key === "ArrowLeft"
+          ? seekBackButton
+          : seekForwardButton;
+      if (controlButton?.disabled) return;
       let target = event.target;
       while (target) {
         const tagName = String(target.tagName || "").toUpperCase();
@@ -1494,15 +1498,21 @@
           target.isContentEditable ||
           tagName === "INPUT" ||
           tagName === "SELECT" ||
-          tagName === "TEXTAREA"
+          tagName === "TEXTAREA" ||
+          (isSpace &&
+            (tagName === "BUTTON" || tagName === "A" || tagName === "SUMMARY"))
         )
           return;
         target = target.parentElement;
       }
       event.preventDefault();
-      seekBy(key === "ArrowLeft" ? -10 : 10);
+      if (isSpace) {
+        if (!event.repeat) togglePlayback();
+      } else {
+        seekBy(key === "ArrowLeft" ? -10 : 10);
+      }
     };
-    listen(document, "keydown", handleSeekKeydown);
+    listen(document, "keydown", handlePlayerKeydown);
     listen(seekBackButton, "click", () => seekBy(-10));
     listen(seekForwardButton, "click", () => seekBy(10));
     function seekRemote(delta) {
