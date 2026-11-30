@@ -24,7 +24,6 @@ from .tvdbconfiguration import getJSONData, getTVDBEpisodeInfo, tvdbConfig
 from .writer import Writer
 
 SENTINEL = object()
-POSTER_PATH_BASE_URL = "https://image.tmdb.org/t/p/original/"
 
 
 def _getDataFromIMDBBySearchString(searchString, is_movie=True):
@@ -358,20 +357,23 @@ class Poster(TimeStampModel):
         else:
             self._store_release_date(data)
 
-        poster_url = (
-            getattr(self, "poster_url", None)
-            or data.get("Poster")
-            or f"{POSTER_PATH_BASE_URL}{data.get('poster_path')}"
-        )
+        poster_url = getattr(self, "poster_url", None) or data.get("Poster")
+        if not poster_url:
+            poster_url = data.get("poster_path")
         poster_name = poster_url.rpartition("/")[-1] if poster_url else None
 
         if poster_name:
-            r = requests.get(
-                "{url}{poster_size}{path}".format(
+            image_url = (
+                poster_url
+                if poster_url.startswith(("http://", "https://"))
+                else "{url}{poster_size}{path}".format(
                     url=tvdbConfig.url,
                     poster_size=tvdbConfig.poster_size,
                     path=poster_url,
-                ),
+                )
+            )
+            r = requests.get(
+                image_url,
                 stream=True,
                 timeout=settings.REQUEST_TIMEOUT,
             )
@@ -627,11 +629,9 @@ class Poster(TimeStampModel):
         tvinfo = getTVDBEpisodeInfo(self.tmdb, self.season, self.episode)
 
         if tvinfo:
-            self.poster_url = (
-                tvinfo.get("still_path")
-                or f"{POSTER_PATH_BASE_URL}{tvinfo.get('poster_path')}"
-                or getattr(self, "poster_url", None)
-            )
+            episode_image_path = tvinfo.get("still_path") or tvinfo.get("poster_path")
+            if episode_image_path:
+                self.poster_url = episode_image_path
             self.extendedplot = tvinfo.get("overview", "")
             self.episodename = tvinfo.get("name")
             self.tmdb = tvinfo.get("id", self.tmdb) or ""

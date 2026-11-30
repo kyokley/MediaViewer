@@ -62,6 +62,130 @@ sample_bad_result = {"page": 1, "results": [], "total_pages": 1, "total_results"
 
 
 @pytest.mark.django_db
+@pytest.mark.parametrize(
+    "data",
+    [
+        {"id": "123", "overview": "Saved metadata"},
+        {"id": "123", "overview": "Saved metadata", "poster_path": None},
+        {"id": "123", "overview": "Saved metadata", "poster_path": ""},
+    ],
+)
+def test_population_without_artwork_saves_metadata_without_image_request(
+    create_movie, mocker, data
+):
+    movie = create_movie()
+    poster = Poster.objects.from_ref_obj(movie)
+    mocker.patch.object(poster, "_get_data_from_imdb", return_value=data)
+    mocker.patch.object(poster, "_cast_and_crew")
+    mocker.patch.object(poster, "_store_extended_info")
+    image_request = mocker.patch("mediaviewer.models.poster.requests.get")
+
+    result = poster.populate_data()
+
+    image_request.assert_not_called()
+    assert result == data
+    poster.refresh_from_db()
+    assert poster.plot == "Saved metadata"
+    assert poster.tmdb == "123"
+
+
+@pytest.mark.django_db
+def test_population_fetches_relative_tmdb_path_with_configured_size_once(
+    create_movie, mocker, tmp_path
+):
+    movie = create_movie()
+    poster = Poster.objects.from_ref_obj(movie)
+    data = {"id": "123", "poster_path": "/poster.jpg"}
+    mocker.patch.object(poster, "_get_data_from_imdb", return_value=data)
+    mocker.patch.object(poster, "_cast_and_crew")
+    mocker.patch.object(poster, "_store_extended_info")
+    mocker.patch(
+        "mediaviewer.models.poster.tvdbConfig.url", "https://image.tmdb.org/t/p/"
+    )
+    mocker.patch("mediaviewer.models.poster.tvdbConfig.poster_size", "w500")
+    image_response = mocker.Mock(status_code=200)
+    image_response.iter_content.return_value = [b"image-bytes"]
+    image_request = mocker.patch(
+        "mediaviewer.models.poster.requests.get", return_value=image_response
+    )
+
+    with override_settings(MEDIA_ROOT=str(tmp_path)):
+        poster.populate_data()
+        poster.refresh_from_db()
+        with poster.image.open("rb") as image:
+            assert image.read() == b"image-bytes"
+
+    assert image_request.call_args.args[0] == (
+        "https://image.tmdb.org/t/p/w500/poster.jpg"
+    )
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("source", ["explicit", "Poster"])
+def test_population_uses_absolute_image_url_without_prefixing(
+    create_movie, mocker, source, tmp_path
+):
+    movie = create_movie()
+    poster = Poster.objects.from_ref_obj(movie)
+    absolute_url = "https://image.tmdb.org/t/p/original/poster.jpg"
+    data = {"id": "123"}
+    if source == "explicit":
+        poster.poster_url = absolute_url
+    else:
+        data["Poster"] = absolute_url
+    mocker.patch.object(poster, "_get_data_from_imdb", return_value=data)
+    mocker.patch.object(poster, "_cast_and_crew")
+    mocker.patch.object(poster, "_store_extended_info")
+    mocker.patch(
+        "mediaviewer.models.poster.tvdbConfig.url", "https://image.tmdb.org/t/p/"
+    )
+    mocker.patch("mediaviewer.models.poster.tvdbConfig.poster_size", "w500")
+    image_response = mocker.Mock(status_code=200)
+    image_response.iter_content.return_value = [b"image-bytes"]
+    image_request = mocker.patch(
+        "mediaviewer.models.poster.requests.get", return_value=image_response
+    )
+
+    with override_settings(MEDIA_ROOT=str(tmp_path)):
+        poster.populate_data()
+        poster.refresh_from_db()
+        with poster.image.open("rb") as image:
+            assert image.read() == b"image-bytes"
+
+    assert image_request.call_args.args[0] == absolute_url
+
+
+@pytest.mark.django_db
+def test_tv_population_without_episode_artwork_does_not_request_image(
+    create_tv, mocker
+):
+    tv = create_tv()
+    poster = Poster.objects.from_ref_obj(tv)
+    data = {"id": "123", "overview": "Saved metadata"}
+    mocker.patch.object(poster, "_get_data_from_imdb", return_value=data)
+    mocker.patch.object(poster, "_cast_and_crew")
+    mocker.patch.object(poster, "_store_extended_info")
+    episode_info = mocker.patch(
+        "mediaviewer.models.poster.getTVDBEpisodeInfo",
+        return_value={
+            "id": "123",
+            "name": "Episode title",
+            "overview": "Episode overview",
+        },
+    )
+    image_request = mocker.patch("mediaviewer.models.poster.requests.get")
+
+    result = poster.populate_data()
+
+    episode_info.assert_called_once_with("123", None, None)
+    image_request.assert_not_called()
+    assert result == data
+    poster.refresh_from_db()
+    assert poster.plot == "Saved metadata"
+    assert poster.extendedplot == "Episode overview"
+
+
+@pytest.mark.django_db
 def test_episode_metadata_enrichment_uses_integer_coordinates(
     create_tv_media_file, mocker
 ):
