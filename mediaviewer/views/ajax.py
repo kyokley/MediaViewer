@@ -362,8 +362,10 @@ def ajaxreport(request):
 
         if mf_id is not None:
             obj = get_object_or_404(MediaFile, pk=mf_id)
+            report_name = f"{obj.tv.name}: {obj.name}" if obj.tv else obj.name
         elif movie_id is not None:
             obj = get_object_or_404(Movie, pk=movie_id)
+            report_name = obj.name
         else:
             return HttpResponse(
                 "Either mf_id or movie_id must be provided.", status=400
@@ -375,7 +377,7 @@ def ajaxreport(request):
         for user in users:
             Message.createNewMessage(
                 user,
-                f"{obj.name} has been reported by {createdBy.username}",
+                f"{report_name} has been reported by {createdBy.username}",
                 level=messages.WARNING,
             )
     except Http404:

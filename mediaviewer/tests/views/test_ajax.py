@@ -360,9 +360,11 @@ class TestAjaxReport:
 
         if use_movie:
             obj = self.movie
+            report_name = self.movie.name
             self.payload.update({"movie_id": self.movie.pk})
         else:
             obj = self.tv_mf
+            report_name = f"{self.tv.name}: {self.tv_mf.name}"
             self.payload.update({"mf_id": self.tv_mf.pk})
 
         resp = self.client.post(self.url, data=self.payload)
@@ -373,7 +375,7 @@ class TestAjaxReport:
         assert json_data["errmsg"] == ""
         self.mock_createNewMessage.assert_called_once_with(
             self.staff_user,
-            f"{obj.name} has been reported by {self.user.username}",
+            f"{report_name} has been reported by {self.user.username}",
             level=messages.WARNING,
         )
 
