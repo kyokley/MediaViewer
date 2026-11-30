@@ -62,6 +62,15 @@
                     <ul>
                         <label>
                             <input type="radio"
+                                   name="theme"
+                                   value="{{ system_theme_option }}"
+                                   id="system_theme_option" />
+                            <span>System <i class="bi-circle-half"></i></span>
+                        </label>
+                    </ul>
+                    <ul>
+                        <label>
+                            <input type="radio"
                                    checked
                                    name="theme"
                                    value="{{ light_theme_option }}"
@@ -172,7 +181,9 @@
                 jQuery('#binge_mode_no').prop('checked', 'checked');
             {% endif %}
 
-            {% if selected_theme == light_theme_option %}
+            {% if selected_theme == system_theme_option %}
+                jQuery('#system_theme_option').prop('checked', 'checked');
+            {% elif selected_theme == light_theme_option %}
                 jQuery('#light_theme_option').prop('checked', 'checked');
             {% else %}
                 jQuery('#dark_theme_option').prop('checked', 'checked');

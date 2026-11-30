@@ -15,6 +15,14 @@ def test_captions_enabled_defaults_to_false():
     assert user.settings().captions_enabled is False
 
 
+def test_system_theme_is_available_and_dark_remains_default():
+    theme_field = UserSettings._meta.get_field("theme")
+
+    assert UserSettings.SYSTEM == "system"
+    assert (UserSettings.SYSTEM, "System") in theme_field.choices
+    assert theme_field.default == UserSettings.DARK
+
+
 @pytest.mark.django_db
 @mock.patch("mediaviewer.forms.PasswordResetForm")
 class TestNewUser:
