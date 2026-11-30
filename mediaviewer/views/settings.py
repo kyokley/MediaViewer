@@ -30,6 +30,7 @@ def settings(request):
     context["jump_to_last"] = settings.jump_to_last_watched
     context["light_theme_option"] = UserSettings.LIGHT
     context["dark_theme_option"] = UserSettings.DARK
+    context["system_theme_option"] = UserSettings.SYSTEM
     context["selected_theme"] = settings.theme
 
     context["email"] = user.email

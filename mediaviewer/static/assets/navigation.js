@@ -124,10 +124,8 @@
         ? "no-referrer"
         : "same-origin";
     }
-    var theme = target.dataset.theme || "";
-    document.documentElement.dataset.bsTheme = theme;
-    document.documentElement.classList.toggle("light", theme === "light");
-    document.documentElement.classList.toggle("dark", theme === "dark");
+    if (window.MediaViewerTheme)
+      window.MediaViewerTheme.apply(target.dataset.theme || "dark");
     var tokenCookie = document.cookie.split("; ").find(function (item) {
       return item.indexOf("csrftoken=") === 0;
     });

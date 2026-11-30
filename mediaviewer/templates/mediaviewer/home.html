@@ -1,8 +1,9 @@
 {% load static django_htmx %}
 {% if not request.htmx or request.htmx.history_restore_request %}
     <!DOCTYPE html>
-    <html lang="en" class="{{ theme }}" data-bs-theme="{{ theme }}">
+    <html lang="en" data-theme="{{ theme }}" data-bs-theme="{{ theme }}">
         <head>
+            <script src="{% static "assets/theme.js" %}"></script>
             <meta charset="utf-8">
             <meta http-equiv="X-UA-Compatible" content="IE=edge">
             <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -277,11 +278,11 @@
                             <div id="recent-carousel" class="carousel slide">
                                 {% for file in carousel_files %}
                                     <div class="carousel-item">
-                                        <a class="carousel-link {% if theme == 'dark' %}text-light-emphasis{% endif %}"
+                                        <a class="carousel-link"
                                            {% if file.is_movie %} href="{% url 'mediaviewer:moviedetail' file.pk %}" {% elif file.season or file.episode %} href="{% url 'mediaviewer:tvdetail' file.pk %}" {% else %} href="{% url 'mediaviewer:tvshows' file.pk %}" {% endif %}>
                                             <img src="{{ file.poster.image.url }}"
                                                  class="carousel-img {% if file.is_movie or not file.season or not file.episode %}carousel-movie-item{% endif %}" />
-                                            <div class="carousel-caption {% if theme == 'dark' %}text-light-emphasis{% endif %}">
+                                            <div class="carousel-caption">
                                                 {% if file.is_tv and file.season and file.episode %}
                                                     <h5>{{ file.short_name }} S{{ file.season | stringformat:"02d" }}E{{ file.episode | stringformat:"02d" }}:</h5>
                                                     <p>{{ file.poster.episodename }}</p>

@@ -13,6 +13,7 @@ ROOT = Path(__file__).resolve().parents[3]
 NAVIGATION = Path(
     os.environ.get("NAVIGATION_JS", ROOT / "mediaviewer/static/assets/navigation.js")
 )
+THEME = ROOT / "mediaviewer/static/assets/theme.js"
 HTMX = Path(os.environ["HTMX_2_JS"])
 BOOTSTRAP = Path(os.environ["BOOTSTRAP_5_JS"])
 posts = []
@@ -57,7 +58,7 @@ def page(path):
     referrer_policy = "no-referrer" if path == "player" else "same-origin"
     video = '<video id="b2-video"></video>' if path == "player" else ""
     return f"""<!doctype html><html><head><meta name="referrer" content="{referrer_policy}"><meta name="htmx-config" content='{{"historyCacheSize":0,"historyRestoreAsHxRequest":false}}'><title>{name} title</title>
-<script src="/bootstrap.js"></script><script src="/htmx.js"></script><script src="/navigation.js"></script>
+<script src="/theme.js"></script><script src="/bootstrap.js"></script><script src="/htmx.js"></script><script src="/navigation.js"></script>
 <script>
 window.lifecycle = window.lifecycle || [];
 window.sharedAssets = window.sharedAssets || Array.from(document.querySelectorAll('script[src]'));
@@ -137,6 +138,8 @@ class Handler(BaseHTTPRequestHandler):
             body, status = "failed", 500
         elif self.path == "/navigation.js":
             body, status = NAVIGATION.read_text(), 200
+        elif self.path == "/theme.js":
+            body, status = THEME.read_text(), 200
         elif self.path == "/htmx.js":
             body, status = HTMX.read_text(), 200
         elif self.path == "/bootstrap.js":

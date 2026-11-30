@@ -161,6 +161,7 @@ class TestSettings:
             "display_missing_email_modal": False,
             "light_theme_option": UserSettings.LIGHT,
             "dark_theme_option": UserSettings.DARK,
+            "system_theme_option": UserSettings.SYSTEM,
             "selected_theme": self.settings.theme,
         }
         expected = self.mock_render.return_value
@@ -188,6 +189,7 @@ class TestSettings:
             "display_missing_email_modal": True,
             "light_theme_option": UserSettings.LIGHT,
             "dark_theme_option": UserSettings.DARK,
+            "system_theme_option": UserSettings.SYSTEM,
             "selected_theme": self.settings.theme,
         }
         expected = self.mock_render.return_value
@@ -201,6 +203,15 @@ class TestSettings:
         self.mock_render.assert_called_once_with(
             self.request, "mediaviewer/settings.html", expected_context
         )
+
+    def test_system_theme_is_selected(self):
+        self.settings.theme = UserSettings.SYSTEM
+
+        settings(self.request)
+
+        context = self.mock_render.call_args.args[2]
+        assert context["system_theme_option"] == UserSettings.SYSTEM
+        assert context["selected_theme"] == UserSettings.SYSTEM
 
 
 class TestSubmitSettings:
@@ -274,6 +285,25 @@ class TestSubmitSettings:
         assert self.settings.binge_mode is True
         assert self.settings.jump_to_last_watched is True
         assert self.user.email == "test_new_email"
+
+    def test_system_theme_is_persisted_and_returned(self):
+        self.request.POST = {"theme": UserSettings.SYSTEM}
+
+        response = submitsettings(self.request)
+
+        assert response == self.mock_render.return_value
+        assert self.settings.theme == UserSettings.SYSTEM
+        assert self.request.session["theme"] == UserSettings.SYSTEM
+        self.mock_render.assert_called_once_with(
+            self.request,
+            "mediaviewer/settingsresults.html",
+            {
+                "successful": True,
+                "active_page": "submitsettings",
+                "default_sort": "test_filename_sort",
+                "theme": UserSettings.SYSTEM,
+            },
+        )
 
     def test_get_does_not_mutate_settings(self):
         self.request.method = "GET"

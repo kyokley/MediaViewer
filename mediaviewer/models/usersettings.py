@@ -30,10 +30,12 @@ EMAIL_REGEX = re.compile(r"[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}")
 class UserSettings(models.Model):
     DARK = "dark"
     LIGHT = "light"
+    SYSTEM = "system"
 
     THEME_CHOICES = (
         (DARK, "Dark"),
         (LIGHT, "Light"),
+        (SYSTEM, "System"),
     )
 
     datecreated = models.DateTimeField(db_column="datecreated", blank=True)
