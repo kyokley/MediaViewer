@@ -183,11 +183,6 @@ def test_tv_file_prepare_publish_moves_only_selected_child_and_replays(
     owner = create_user(is_staff=True)
     client.force_login(owner)
     run_id = uuid.uuid4()
-    client.post(
-        reverse("mediaviewer:api:migrations-run"),
-        {"run_id": str(run_id), "writers_paused": True},
-        content_type="application/json",
-    )
     initial_candidates = client.get(
         reverse("mediaviewer:api:migrations-file-candidates"), {"limit": 10}
     ).json()["candidates"]
@@ -284,13 +279,14 @@ def test_tv_file_prepare_publish_moves_only_selected_child_and_replays(
     replay = client.post(publish_url, body, content_type="application/json")
     assert replay.status_code == 200
     assert replay.json() == response.json()
-    assert MigrationOwnership.objects.get(pk=1).owner_id == owner.pk
+    assert not MigrationOwnership.objects.exists()
 
 
 @pytest.mark.django_db
 @pytest.mark.parametrize("existing_child", (False, True))
+@pytest.mark.parametrize("foreign_lock", (False, True))
 def test_movie_file_migration_updates_parent_and_keeps_child_identity(
-    client, create_user, create_movie, settings, existing_child
+    client, create_user, create_movie, settings, existing_child, foreign_lock
 ):
     settings.B2_BUCKET_NAME = "archive"
     movie = create_movie()
@@ -304,10 +300,12 @@ def test_movie_file_migration_updates_parent_and_keeps_child_identity(
     )
     client.force_login(create_user(is_staff=True))
     run_id = uuid.uuid4()
-    client.post(
-        reverse("mediaviewer:api:migrations-run"),
-        {"run_id": str(run_id), "writers_paused": True},
-        content_type="application/json",
+    lock = (
+        MigrationOwnership.objects.create(
+            pk=1, run_id=uuid.uuid4(), owner=create_user(is_staff=True)
+        )
+        if foreign_lock
+        else None
     )
     candidate = client.get(
         reverse("mediaviewer:api:migrations-file-candidates"), {"limit": 10}
@@ -339,6 +337,12 @@ def test_movie_file_migration_updates_parent_and_keeps_child_identity(
     child = MediaFile.objects.get(media_path=parent)
     assert child.pk == (result.json()["mediafile_pk"])
     assert (existing_child and child.display_name == "Original") or not existing_child
+    if lock:
+        assert MigrationOwnership.objects.values_list("run_id", "owner_id").get(
+            pk=1
+        ) == (lock.run_id, lock.owner_id)
+    else:
+        assert not MigrationOwnership.objects.exists()
 
 
 @pytest.mark.django_db
