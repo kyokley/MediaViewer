@@ -167,6 +167,7 @@ def test_file_candidates_reject_ascending_direction_cursor(client, create_user):
 def test_tv_file_prepare_publish_moves_only_selected_child_and_replays(
     client, create_user, create_tv_media_file, settings, mocker
 ):
+    MigrationOwnership.objects.all().delete()
     settings.B2_BUCKET_NAME = "archive"
     settings.B2_NAME_PREFIX = "tv/"
     first = create_tv_media_file(filename="Show.S01E01.mp4")
@@ -288,6 +289,7 @@ def test_tv_file_prepare_publish_moves_only_selected_child_and_replays(
 def test_movie_file_migration_updates_parent_and_keeps_child_identity(
     client, create_user, create_movie, settings, existing_child, foreign_lock
 ):
+    MigrationOwnership.objects.all().delete()
     settings.B2_BUCKET_NAME = "archive"
     movie = create_movie()
     parent = movie.mediapath_set.get()
