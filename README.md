@@ -154,13 +154,19 @@ Check `python manage.py show_urls` in the deployed runtime for all three actions
 The older whole-path `candidates/` and `publish/` actions remain available but are
 not interchangeable with this protocol.
 
-The actions use the existing `run/` ownership lock. Pause ordinary writers
-externally; the lock does not stop MediaConverter, scrubbing, or other API writes.
+The file-level actions do not acquire or check the legacy `run/` ownership lock,
+even if that lock is held. Deploy this backend before the lock-free MediaWaiter
+client. Requests still require a valid `run_id`; signed preparation tokens remain
+bound to that run ID, authenticated staff account, and source route. Transactional
+source/target row locks and signed snapshot checks remain in place.
+The legacy whole-path API and its `run/` lock are unchanged.
+Run only one migration client at a time and pause ordinary writers externally,
+including MediaConverter, scrubbing, and other API writes.
 The API trusts the authorized client's upload manifest and does not contact B2
 to verify object contents. MediaWaiter verifies uploads before publication and
 deletes local sources only after confirmed publication and source checks. It has
 no persistent journal or automatic crash recovery; keep ordinary writers paused
-while investigating failures and inspect publication and ownership before cleanup.
+while investigating failures and inspect publication before cleanup.
 
 TV preparation creates an unattached B2 MediaPath reservation. Publication
 attaches it to the series and moves only the selected existing MediaFile, keeping

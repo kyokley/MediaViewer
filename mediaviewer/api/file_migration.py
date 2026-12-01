@@ -12,7 +12,7 @@ from django.shortcuts import get_object_or_404
 from rest_framework.decorators import action
 from rest_framework.response import Response
 
-from mediaviewer.models import MediaFile, MediaPath, MigrationOwnership
+from mediaviewer.models import MediaFile, MediaPath
 
 MAX_CANDIDATES = 1000
 SNAPSHOT_SALT = "mediaviewer.migration.snapshot.v1"
@@ -397,18 +397,6 @@ class FileMigrationMixin:
             )
         try:
             with transaction.atomic():
-                lock = (
-                    MigrationOwnership.objects.select_for_update().filter(pk=1).first()
-                )
-                if (
-                    not lock
-                    or lock.run_id != run_id
-                    or lock.owner_id != request.user.pk
-                ):
-                    return Response(
-                        {"error": "Migration ownership is stale or does not match"},
-                        status=409,
-                    )
                 source = get_object_or_404(MediaPath.objects.select_for_update(), pk=pk)
                 child = (
                     MediaFile.objects.select_for_update()
@@ -550,18 +538,6 @@ class FileMigrationMixin:
         file = prepared["file"]
         try:
             with transaction.atomic():
-                lock = (
-                    MigrationOwnership.objects.select_for_update().filter(pk=1).first()
-                )
-                if (
-                    not lock
-                    or lock.run_id != run_id
-                    or lock.owner_id != request.user.pk
-                ):
-                    return Response(
-                        {"error": "Migration ownership is stale or does not match"},
-                        status=409,
-                    )
                 source = get_object_or_404(
                     MediaPath.objects.select_for_update(), pk=source_id
                 )
