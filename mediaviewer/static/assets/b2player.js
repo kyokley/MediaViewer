@@ -1659,6 +1659,7 @@
       video.currentTime = 0;
       suspended = false;
       resumeReady = true;
+      updatePlaybackButton();
       status.textContent = clearFailed
         ? "Could not clear the saved position. You can still play from the beginning."
         : "Starting from the beginning. Press play when you’re ready.";

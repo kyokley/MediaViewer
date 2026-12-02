@@ -1518,6 +1518,27 @@ test("page exit serializes a keepalive save behind pending writes", async () => 
     assert.equal(exitSave.options.keepalive, true);
 });
 
+test("Start Over re-enables Play after clearing the saved position", async () => {
+    const deletion = deferred();
+    const player = createPlayer(async (_url, options) => options.method === "DELETE" ? deletion.promise : ok());
+    await tick();
+    player.video.dispatch("loadedmetadata");
+    await tick();
+    await player.elements["play-pause"].click();
+    player.video.currentTime = 40;
+    const restart = player.elements["start-over"].click();
+    assert.equal(player.elements["play-pause"].disabled, true);
+    assert.equal(player.video.paused, true);
+    deletion.resolve(ok());
+    await restart;
+    assert.equal(player.video.currentTime, 0);
+    assert.equal(player.elements["play-pause"].disabled, false);
+    assert.equal(player.elements["play-pause"].textContent, "Play");
+    await player.elements["play-pause"].click();
+    assert.equal(player.video.paused, false);
+    assert.equal(player.intervals.size, 1);
+});
+
 test("failed Start Over clear remains visible and playback can continue", async () => {
     const player = createPlayer(async (_url, options) => options.method === "DELETE" ? { ok: false } : ok());
     await tick();
@@ -1527,8 +1548,9 @@ test("failed Start Over clear remains visible and playback can continue", async 
     await restart;
     assert.match(player.elements["player-status"].textContent, /Could not clear/);
     assert.equal(player.video.currentTime, 0);
-    player.video.paused = false;
-    player.video.dispatch("play");
+    assert.equal(player.elements["play-pause"].disabled, false);
+    await player.elements["play-pause"].click();
+    assert.equal(player.video.paused, false);
     assert.equal(player.intervals.size, 1);
 });
 
