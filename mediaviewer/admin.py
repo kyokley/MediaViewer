@@ -216,6 +216,16 @@ class MediaPathAdmin(admin.ModelAdmin):
     search_fields = ("_path",)
     list_filter = ("skip",)
     inlines = [MediaFileInline]
+    actions = (
+        "skip",
+        "unskip",
+    )
+
+    def skip(self, request, queryset):
+        queryset.update(skip=True)
+
+    def unskip(self, request, queryset):
+        queryset.update(skip=False)
 
     def formfield_for_foreignkey(self, db_field, request, **kwargs):
         formfield = super().formfield_for_foreignkey(db_field, request, **kwargs)
