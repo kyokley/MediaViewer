@@ -147,6 +147,14 @@ function createPlayer(fetcher = async () => ({ ok: true, json: async () => ({ of
         },
         get() { return this._html; },
     });
+    let statusText = elements["player-status"].textContent;
+    Object.defineProperty(elements["player-status"], "textContent", {
+        get() { return statusText; },
+        set(value) {
+            statusText = String(value);
+            this._observer?.();
+        },
+    });
     Object.defineProperty(elements["play-pause"], "innerHTML", {
         set(value) {
             this._html = value;
@@ -280,6 +288,23 @@ function createPlayer(fetcher = async () => ({ ok: true, json: async () => ({ of
     const requests = [];
     const intervals = new Map();
     let nextInterval = 1;
+    const timeouts = new Map();
+    let nextTimeout = 1;
+    let now = 0;
+    const advanceTimeouts = (milliseconds) => {
+        const end = now + milliseconds;
+        while (true) {
+            const next = [...timeouts.entries()]
+                .filter(([, timer]) => timer.at <= end)
+                .sort((a, b) => a[1].at - b[1].at)[0];
+            if (!next) break;
+            const [id, timer] = next;
+            timeouts.delete(id);
+            now = timer.at;
+            timer.fn();
+        }
+        now = end;
+    };
     const navigations = [];
     const nextAnchorClicks = [];
     const documentListeners = {};
@@ -382,13 +407,19 @@ function createPlayer(fetcher = async () => ({ ok: true, json: async () => ({ of
         fetch: (url, options = {}) => { requests.push({ url, options }); return url === "/media" && !configPatch.testMediaFetch ? Promise.resolve(media(configPatch.testMediaResponse)) : fetcher(url, options, requests.length - 1); },
         URLSearchParams,
         URL,
-        MutationObserver: class { observe() {} disconnect() {} },
+        MutationObserver: class {
+            constructor(callback) { this.callback = callback; }
+            observe(target) { target._observer = this.callback; }
+            disconnect() {}
+        },
         getComputedStyle() { return { backgroundColor: "rgb(0, 0, 0)" }; },
+        setTimeout(fn, delay) { const id = nextTimeout++; timeouts.set(id, { fn, at: now + delay }); return id; },
+        clearTimeout(id) { timeouts.delete(id); },
         setInterval(fn) { const id = nextInterval++; intervals.set(id, fn); return id; },
         clearInterval(id) { intervals.delete(id); },
     };
     vm.runInNewContext(source, context);
-    return { elements, video, requests, intervals, navigations, nextAnchorClicks, documentListeners, windowListeners, context, makeMediaSession, videoListeners: listeners, card, frame, tools, timelineLabel, volumeLabel, transportControls, optionControls, main, originalParent, originalNextSibling, originalToolsNextSibling, originalTimelineNextSibling, originalVolumeNextSibling, pipWindow, stylesheet };
+    return { elements, video, requests, intervals, timeouts, advanceTimeouts, navigations, nextAnchorClicks, documentListeners, windowListeners, context, makeMediaSession, videoListeners: listeners, card, frame, tools, timelineLabel, volumeLabel, transportControls, optionControls, main, originalParent, originalNextSibling, originalToolsNextSibling, originalTimelineNextSibling, originalVolumeNextSibling, pipWindow, stylesheet };
 }
 
 const ok = (body = {}) => ({ ok: true, json: async () => body });
@@ -1091,7 +1122,7 @@ test("Cast play pause protects pending requests and ignores stale callbacks afte
     assert.equal(button.disabled, false);
     remote.pause = (_request, success) => success();
     button.click();
-    assert.equal(player.elements["player-status"].textContent, "");
+    assert.equal(player.elements["player-status"].textContent, "Playing on Chromecast");
     cast.context.sessionListener({ sessionState: "SESSION_ENDED" });
     remote.pauseSuccess?.();
     assert.equal(button.disabled, false);
@@ -1111,6 +1142,45 @@ test("Cast play pause protects pending requests and ignores stale callbacks afte
     disposed.context.window.MediaViewerPlayer.dispose();
     disposedMedia.pauseSuccess?.();
     assert.equal(disposed.elements["play-pause"].disabled, true);
+});
+
+test("casting indication persists while active; end and load failure still fade", async () => {
+    const fresh = createPlayer(async () => media(), { testMediaFetch: true });
+    await tick();
+    fresh.video.dispatch("loadedmetadata");
+    await tick();
+    fresh.context.window.cast.context.sessionListener({ sessionState: "SESSION_STARTED" });
+    await tick();
+    assert.equal(fresh.elements["player-status"].textContent, "Playing on Chromecast");
+    fresh.advanceTimeouts(15500);
+    assert.equal(fresh.elements["player-status"].textContent, "Playing on Chromecast");
+
+    const resumed = createPlayer(async () => media(), {
+        testMediaFetch: true, currentCastMedia: "https://bucket.example/video.mp4",
+    });
+    await tick();
+    resumed.video.dispatch("loadedmetadata");
+    await tick();
+    resumed.context.window.cast.context.sessionListener({ sessionState: "SESSION_RESUMED" });
+    resumed.advanceTimeouts(15500);
+    assert.equal(resumed.elements["player-status"].textContent, "Playing on Chromecast");
+
+    fresh.context.window.cast.context.sessionListener({ sessionState: "SESSION_ENDED" });
+    assert.equal(fresh.elements["player-status"].textContent, "Casting ended. Press play to continue here.");
+    fresh.advanceTimeouts(15500);
+    assert.equal(fresh.elements["player-status"].textContent, "");
+
+    const failed = createPlayer(async () => media(), {
+        testMediaFetch: true, castLoadFailure: true,
+    });
+    await tick();
+    failed.video.dispatch("loadedmetadata");
+    await tick();
+    failed.context.window.cast.context.sessionListener({ sessionState: "SESSION_STARTED" });
+    await tick();
+    assert.match(failed.elements["player-status"].textContent, /Could not start casting/);
+    failed.advanceTimeouts(15500);
+    assert.equal(failed.elements["player-status"].textContent, "");
 });
 
 test("Cast play failure and throw restore controls with safe feedback", async () => {
@@ -2146,6 +2216,10 @@ test("Cast command failure feedback is safe and clears after successful retries"
     const remote = cast.session.getMediaSession();
     player.elements["seek-back"].click();
     assert.equal(player.elements["player-status"].textContent, "Could not seek on Chromecast");
+    player.advanceTimeouts(15500);
+    assert.equal(player.elements["player-status"].textContent, "Playing on Chromecast");
+    player.elements["seek-back"].click();
+    assert.equal(player.elements["player-status"].textContent, "Could not seek on Chromecast");
     remote.seek = (_request, success) => success();
     player.elements["seek-back"].click();
     assert.equal(player.elements["player-status"].textContent, "Playing on Chromecast");
@@ -2213,6 +2287,7 @@ test("Cast readiness, pending commands, and disposal clean listeners and reject 
     resumed.video.paused = false;
     resumeCast.context.sessionListener({ sessionState: "SESSION_RESUMED" });
     assert.equal(resumed.video.paused, true);
+    assert.equal(resumed.elements["player-status"].textContent, "Playing on Chromecast");
     assert.equal(resumed.elements["cast-captions-toggle"].hidden, false);
     const resumedMedia = resumeCast.session.getMediaSession();
     assert.equal(typeof resumedMedia.updateListener, "function");
