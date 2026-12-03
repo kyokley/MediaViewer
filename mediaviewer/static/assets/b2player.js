@@ -64,11 +64,7 @@
     let pipToolsPlaceholder = null;
     let pipTimelinePlaceholder = null;
     let pipHoverClientX = null;
-    let mobileControlsTimer = null;
-    let mobilePointerActive = false;
-    let castButtonPlaceholder = null;
-    let castButtonInMobilePosition = false;
-    video.controls = false;
+    const originalControlsList = video.getAttribute?.("controlslist") || "";
     let lastNonzeroVolume =
       Number.isFinite(video.volume) && video.volume > 0 ? video.volume : 1;
     let pipRequestPending = false;
@@ -79,53 +75,53 @@
       pipHoverClientX = null;
       if (pipHoverTime) pipHoverTime.hidden = true;
     };
-    const clearMobileControlsTimer = () => {
-      if (mobileControlsTimer !== null) clearTimeout(mobileControlsTimer);
-      mobileControlsTimer = null;
-    };
-    const clearTouchOverlayState = () => {
-      clearMobileControlsTimer();
-      mobilePointerActive = false;
-      touchInputActive = mobileControls;
-      touchClickPending = false;
-      playerCard?.classList.remove(
-        "b2-touch-controls",
-        "b2-mobile-controls-visible",
-      );
-      hidePipHoverTime();
-      syncCastButtonPosition();
-    };
     const isTouchEvent = (event) =>
       event?.pointerType === "touch" ||
       event?.sourceCapabilities?.firesTouchEvents === true;
-    const enableTouchControls = () => {
-      touchInputActive = true;
-      if (!mobileControls) playerCard?.classList.add("b2-touch-controls");
-      syncCastButtonPosition();
-      revealMobileControls();
-    };
-    const resetTouchControlsForMouse = () => {
-      if (mobileControls) return;
-      clearTouchOverlayState();
-      touchInputActive = false;
-    };
-    const revealMobileControls = (scheduleHide = true) => {
-      if (!(mobileControls || touchInputActive) || !playerCard) return;
-      clearMobileControlsTimer();
-      playerCard.classList.add("b2-mobile-controls-visible");
-      hidePipHoverTime();
-      if (!scheduleHide || mobilePointerActive) return;
-      mobileControlsTimer = setTimeout(() => {
-        mobileControlsTimer = null;
-        if (!alive()) return;
-        playerCard.classList.remove("b2-mobile-controls-visible");
-        hidePipHoverTime();
-      }, 3000);
-    };
     const pipSupported =
       typeof pipApi?.requestWindow === "function" && Boolean(playerCard);
-    if (pipButton) pipButton.hidden = !pipSupported;
-    if (pipSupported) video.disablePictureInPicture = true;
+    const isNativeMobileMode = () => mobileControls || touchInputActive;
+    const syncControlMode = () => {
+      const nativeMode = isNativeMobileMode();
+      video.controls = nativeMode && !castRemoteActive;
+      if (nativeMode) playerCard?.classList.add("b2-native-mobile-controls");
+      else playerCard?.classList.remove("b2-native-mobile-controls");
+      if (pipButton) pipButton.hidden = nativeMode || !pipSupported;
+      if ("disablePictureInPicture" in video)
+        video.disablePictureInPicture = !nativeMode && pipSupported;
+      const controlsList = originalControlsList
+        .split(/\s+/)
+        .filter(Boolean)
+        .filter(
+          (token) => !nativeMode || token.toLowerCase() !== "noremoteplayback",
+        );
+      if (controlsList.length)
+        video.setAttribute?.("controlslist", controlsList.join(" "));
+      else video.removeAttribute?.("controlslist");
+    };
+    const resetInputMode = () => {
+      touchInputActive = mobileControls;
+      touchClickPending = false;
+      syncControlMode();
+    };
+    const resetNativeModeForMouse = () => {
+      if (mobileControls) return;
+      touchInputActive = false;
+      touchClickPending = false;
+      syncControlMode();
+    };
+    const restoreOwnedPlayerState = () => {
+      touchInputActive = false;
+      touchClickPending = false;
+      playerCard?.classList.remove("b2-native-mobile-controls");
+      video.controls = false;
+      video.disablePictureInPicture = Boolean(pipSupported);
+      if (originalControlsList)
+        video.setAttribute?.("controlslist", originalControlsList);
+      else video.removeAttribute?.("controlslist");
+      if (pipButton) pipButton.hidden = !pipSupported;
+    };
+    syncControlMode();
     const updatePipButton = (inPip) => {
       if (!pipButton) return;
       const label = inPip
@@ -139,7 +135,7 @@
     };
     const restorePip = () => {
       if (!pipPlaceholder) return;
-      clearTouchOverlayState();
+      resetInputMode();
       pipKeyboardDocument?.removeEventListener("keydown", handlePlayerKeydown);
       pipKeyboardDocument = null;
       hidePipHoverTime();
@@ -162,12 +158,12 @@
         pipTimelinePlaceholder.remove();
         pipTimelinePlaceholder = null;
       }
-      video.controls = false;
       if (pipTimelineLabel) pipTimelineLabel.hidden = false;
       if (pipMuteButton) pipMuteButton.hidden = false;
       if (pipVolumeLabel) pipVolumeLabel.hidden = false;
       playerCard.classList.remove("b2-player-card-pip");
       pipWindow = null;
+      syncControlMode();
       updatePipButton(false);
       syncFullscreen();
     };
@@ -179,7 +175,7 @@
         return;
       }
       pipRequestPending = true;
-      clearTouchOverlayState();
+      resetInputMode();
       let nextWindow;
       try {
         nextWindow = await pipApi.requestWindow({ width: 480, height: 420 });
@@ -239,7 +235,7 @@
           }
         }
         playerCard.classList.add("b2-player-card-pip");
-        video.controls = false;
+        syncControlMode();
         if (pipTimelineLabel) pipTimelineLabel.hidden = false;
         if (pipMuteButton) pipMuteButton.hidden = false;
         if (pipVolumeLabel) pipVolumeLabel.hidden = false;
@@ -268,31 +264,18 @@
         target.removeEventListener?.(type, handler, options),
       );
     };
-    listen(playerTools, "click", () => revealMobileControls());
-    listen(playerTools, "pointerdown", (event) => {
-      if (event.pointerType === "mouse") resetTouchControlsForMouse();
-      else if (event.pointerType === "touch") enableTouchControls();
-      if (!(mobileControls || touchInputActive)) return;
-      mobilePointerActive = true;
-      revealMobileControls(false);
-    });
-    const releaseMobilePointer = () => {
-      if (!(mobileControls || touchInputActive) || !mobilePointerActive) return;
-      mobilePointerActive = false;
-      revealMobileControls();
-    };
-    listen(document, "pointerup", releaseMobilePointer);
-    listen(document, "pointercancel", releaseMobilePointer);
     const onVideoPointerDown = (event) => {
       if (event.pointerType === "touch") {
         touchClickPending = true;
-        enableTouchControls();
-      } else if (event.pointerType === "mouse") resetTouchControlsForMouse();
+        touchInputActive = true;
+        syncControlMode();
+      } else if (event.pointerType === "mouse") resetNativeModeForMouse();
     };
     listen(video, "pointerdown", onVideoPointerDown);
     listen(video, "touchstart", () => {
       touchClickPending = true;
-      enableTouchControls();
+      touchInputActive = true;
+      syncControlMode();
     });
     listen(video, "pointercancel", () => {
       touchClickPending = false;
@@ -303,7 +286,7 @@
     listen(video, "mousedown", (event) => {
       if (event.sourceCapabilities?.firesTouchEvents || touchClickPending)
         return;
-      resetTouchControlsForMouse();
+      resetNativeModeForMouse();
     });
     const fullscreenSupported = Boolean(
       playerCard &&
@@ -723,34 +706,6 @@
     let localPlayPending = false;
     let localPlaySequence = 0;
     const castButton = document.getElementById("cast-video");
-    const syncCastButtonPosition = (forceDesktop = false) => {
-      if (!castButton) return;
-      const shouldFloat = !forceDesktop && (mobileControls || touchInputActive);
-      if (shouldFloat && !castButtonInMobilePosition) {
-        castButtonPlaceholder = document.createComment("Cast button location");
-        castButton.parentNode?.insertBefore(castButtonPlaceholder, castButton);
-        playerFrame.append(castButton);
-        castButton.classList.add("b2-mobile-cast-control");
-        castButtonInMobilePosition = true;
-      } else if (!shouldFloat && castButtonInMobilePosition) {
-        castButtonPlaceholder?.parentNode?.insertBefore(
-          castButton,
-          castButtonPlaceholder,
-        );
-        castButtonPlaceholder?.remove();
-        castButtonPlaceholder = null;
-        castButton.classList.remove("b2-mobile-cast-control");
-        castButtonInMobilePosition = false;
-      }
-    };
-    syncCastButtonPosition();
-    listen(castButton, "pointerdown", (event) => {
-      if (event.pointerType === "mouse") resetTouchControlsForMouse();
-      else if (event.pointerType === "touch") enableTouchControls();
-      if (!(mobileControls || touchInputActive)) return;
-      mobilePointerActive = true;
-      revealMobileControls(false);
-    });
     const castButtonLabel = castButton?.querySelector(".b2-control-label");
     const playPauseButton = document.getElementById("play-pause");
     const playPauseLabel = playPauseButton?.querySelector(".b2-control-label");
@@ -1051,7 +1006,7 @@
       attachRemoteMedia(session, session.getMediaSession?.());
     };
     const setLocalPlaybackEnabled = (enabled) => {
-      video.controls = false;
+      syncControlMode();
       if (!enabled) {
         localPlaySequence += 1;
         localPlayPending = false;
@@ -1295,7 +1250,6 @@
       );
     }
     listen(castButton, "click", () => {
-      revealMobileControls();
       if (!alive() || castRequestPending) return;
       if (castState === window.cast?.framework?.CastState?.CONNECTING) return;
       const route = getWirelessRoute();
@@ -1744,10 +1698,12 @@
     listen(video, "click", (event) => {
       if (isTouchEvent(event) || touchClickPending || mobileControls) {
         touchClickPending = false;
-        enableTouchControls();
+        touchInputActive = true;
+        syncControlMode();
         return;
       }
       touchClickPending = false;
+      if (isNativeMobileMode()) return;
       if (castRemoteActive) {
         togglePlayback();
         return;
@@ -1832,6 +1788,7 @@
       const key = event.key;
       const isSpace = key === " ";
       if (!isSpace && key !== "ArrowLeft" && key !== "ArrowRight") return;
+      if (event.target === video && isNativeMobileMode()) return;
       // Focused native controls already toggle playback on Space.
       if (isSpace && event.target === video && video.controls) return;
       const controlButton = isSpace
@@ -2045,7 +2002,10 @@
       if (disposed) return;
       if (pipWindow && !pipWindow.closed) pipWindow.close();
       restorePip();
-      if (document.fullscreenElement === playerCard) {
+      if (
+        document.fullscreenElement === playerCard ||
+        document.fullscreenElement === video
+      ) {
         try {
           Promise.resolve(document.exitFullscreen()).catch(() => {});
         } catch (_) {
@@ -2054,8 +2014,7 @@
       }
       flushOnExit();
       disposed = true;
-      clearTouchOverlayState();
-      syncCastButtonPosition(true);
+      restoreOwnedPlayerState();
       clearStatusFadeTimers();
       statusObserver.disconnect();
       localPlaySequence += 1;
