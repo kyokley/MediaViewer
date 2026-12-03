@@ -242,6 +242,8 @@ function createPlayer(fetcher = async () => ({ ok: true, json: async () => ({ of
     const optionControls = createNode("div");
     optionControls.className = "b2-option-controls";
     main.appendChild(card);
+    const bingeControls = createNode("div");
+    main.appendChild(bingeControls);
     const followingMainNode = createNode("aside");
     main.appendChild(followingMainNode);
     card.append(frame, tools);
@@ -260,9 +262,10 @@ function createPlayer(fetcher = async () => ({ ok: true, json: async () => ({ of
     for (const id of ["seek-forward", "start-over"]) {
         if (elements[id]) transportControls.appendChild(elements[id]);
     }
-    for (const id of ["cast-captions-toggle", "picture-in-picture", "cast-video", "binge-toggle"]) {
+    for (const id of ["cast-captions-toggle", "picture-in-picture", "cast-video"]) {
         if (elements[id]) optionControls.appendChild(elements[id]);
     }
+    bingeControls.appendChild(elements["binge-toggle"]);
     optionControls.appendChild(elements["playback-speed"]);
     optionControls.appendChild(elements["player-fullscreen"]);
     const afterTools = createNode("div");
@@ -459,7 +462,7 @@ function createPlayer(fetcher = async () => ({ ok: true, json: async () => ({ of
         };
     }
     vm.runInNewContext(source, context);
-    return { elements, video, requests, intervals, timeouts, advanceTimeouts, navigations, nextAnchorClicks, documentListeners, windowListeners, context, makeMediaSession, videoListeners: listeners, card, frame, tools, timelineLabel, volumeLabel, transportControls, optionControls, main, originalParent, originalNextSibling, originalToolsNextSibling, originalTimelineNextSibling, originalVolumeNextSibling, pipWindow, stylesheet };
+    return { elements, video, requests, intervals, timeouts, advanceTimeouts, navigations, nextAnchorClicks, documentListeners, windowListeners, context, makeMediaSession, videoListeners: listeners, card, frame, tools, timelineLabel, volumeLabel, transportControls, optionControls, bingeControls, main, originalParent, originalNextSibling, originalToolsNextSibling, originalTimelineNextSibling, originalVolumeNextSibling, pipWindow, stylesheet };
 }
 
 const ok = (body = {}) => ({ ok: true, json: async () => body });
@@ -769,6 +772,8 @@ test("Document Picture-in-Picture moves the existing player and restores it on c
     assert.equal(mute.hidden, false);
     assert.equal(player.volumeLabel.hidden, false);
     assert.equal(player.tools.parentNode, player.card);
+    assert.equal(player.elements["binge-toggle"].parentNode, player.bingeControls);
+    assert.equal(player.bingeControls.parentNode, player.main);
     assert.equal(player.timelineLabel.parentNode, player.tools);
     assert.equal(player.timelineLabel.nextSibling, player.originalTimelineNextSibling);
     assert.equal(player.volumeLabel.parentNode, player.transportControls);
@@ -787,6 +792,7 @@ test("Document Picture-in-Picture moves the existing player and restores it on c
     assert.equal(requests, 1);
     assert.equal(button.hidden, false);
     assert.equal(player.card.parentNode, pipWindow.document.body);
+    assert.equal(player.elements["binge-toggle"].parentNode, player.bingeControls, "binge toggle stays in the main-page row during PiP");
     assert.equal(player.video.parentNode, player.frame);
     assert.equal(player.video.textTracks[0], track);
     assert.equal(track.mode, "disabled");
@@ -1296,6 +1302,12 @@ test("playback button sits between seek controls and keeps its state icon", asyn
     assert.equal(button.attributes["aria-pressed"], "false");
     assert.equal(button.classes.has("active"), false);
     assert.equal(button.iconClass, "bi-play-fill");
+});
+
+test("binge toggle stays below the player card in its own conditional controls row", () => {
+    const playerCard = template.match(/<section class="b2-player-card"[\s\S]*?<\/section>/)[0];
+    assert.doesNotMatch(playerCard, /id="binge-toggle"/);
+    assert.match(template, /<\/section>\s*\{% if next_url %\}<div class="b2-control-group justify-content-center my-2">[\s\S]*?id="binge-toggle"[\s\S]*?<\/div>\{% endif %\}\s*<nav class="b2-episode-nav"/);
 });
 
 test("local play button waits for resume readiness and follows native playback events", async () => {
