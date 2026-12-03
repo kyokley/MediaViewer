@@ -432,6 +432,38 @@ body:not(.b2-pip-document) .b2-player-tools:has(:focus-visible) {
         transform: translateY(-8rem);
     }
 }
+
+body:not(.b2-pip-document) .b2-player-card.b2-touch-controls .b2-player-tools {
+    opacity: 0;
+    pointer-events: none;
+}
+
+body:not(.b2-pip-document) .b2-player-card.b2-touch-controls.b2-mobile-controls-visible .b2-player-tools,
+body:not(.b2-pip-document) .b2-player-card.b2-touch-controls:has(.b2-player-tools :focus-visible) .b2-player-tools {
+    opacity: 1;
+    pointer-events: auto;
+}
+
+body:not(.b2-pip-document) .b2-player-card.b2-touch-controls .b2-video-frame video::-webkit-media-text-track-container {
+    transform: none;
+}
+
+body:not(.b2-pip-document) .b2-player-card.b2-touch-controls.b2-mobile-controls-visible .b2-video-frame video::-webkit-media-text-track-container,
+body:not(.b2-pip-document) .b2-player-card.b2-touch-controls:has(.b2-player-tools :focus-visible) .b2-video-frame video::-webkit-media-text-track-container {
+    transform: translateY(-8rem);
+}
+
+.b2-pip-document .b2-player-card-pip.b2-touch-controls .b2-player-tools {
+    opacity: 0;
+    pointer-events: none;
+}
+
+.b2-pip-document .b2-player-card-pip.b2-touch-controls.b2-mobile-controls-visible .b2-player-tools,
+.b2-pip-document .b2-player-card-pip.b2-touch-controls:has(.b2-player-tools :focus-visible) .b2-player-tools {
+    opacity: 1;
+    pointer-events: auto;
+}
+
 @media (prefers-reduced-motion: reduce) {
     body:not(.b2-pip-document) .b2-player-tools {
         transition: none;

@@ -42,6 +42,8 @@
         return false;
       }
     })();
+    let touchInputActive = mobileControls;
+    let touchClickPending = false;
     const playerFrame = video.parentNode;
     const pipButton = document.getElementById("picture-in-picture");
     const fullscreenButton = document.getElementById("player-fullscreen");
@@ -79,8 +81,32 @@
       if (mobileControlsTimer !== null) clearTimeout(mobileControlsTimer);
       mobileControlsTimer = null;
     };
+    const clearTouchOverlayState = () => {
+      clearMobileControlsTimer();
+      mobilePointerActive = false;
+      touchInputActive = mobileControls;
+      touchClickPending = false;
+      playerCard?.classList.remove(
+        "b2-touch-controls",
+        "b2-mobile-controls-visible",
+      );
+      hidePipHoverTime();
+    };
+    const isTouchEvent = (event) =>
+      event?.pointerType === "touch" ||
+      event?.sourceCapabilities?.firesTouchEvents === true;
+    const enableTouchControls = () => {
+      touchInputActive = true;
+      if (!mobileControls) playerCard?.classList.add("b2-touch-controls");
+      revealMobileControls();
+    };
+    const resetTouchControlsForMouse = () => {
+      if (mobileControls) return;
+      clearTouchOverlayState();
+      touchInputActive = false;
+    };
     const revealMobileControls = (scheduleHide = true) => {
-      if (!mobileControls || !playerCard) return;
+      if (!(mobileControls || touchInputActive) || !playerCard) return;
       clearMobileControlsTimer();
       playerCard.classList.add("b2-mobile-controls-visible");
       hidePipHoverTime();
@@ -109,9 +135,7 @@
     };
     const restorePip = () => {
       if (!pipPlaceholder) return;
-      clearMobileControlsTimer();
-      mobilePointerActive = false;
-      playerCard.classList.remove("b2-mobile-controls-visible");
+      clearTouchOverlayState();
       pipKeyboardDocument?.removeEventListener("keydown", handlePlayerKeydown);
       pipKeyboardDocument = null;
       hidePipHoverTime();
@@ -151,9 +175,7 @@
         return;
       }
       pipRequestPending = true;
-      clearMobileControlsTimer();
-      mobilePointerActive = false;
-      playerCard.classList.remove("b2-mobile-controls-visible");
+      clearTouchOverlayState();
       let nextWindow;
       try {
         nextWindow = await pipApi.requestWindow({ width: 480, height: 420 });
@@ -243,18 +265,42 @@
       );
     };
     listen(playerTools, "click", () => revealMobileControls());
-    listen(playerTools, "pointerdown", () => {
-      if (!mobileControls) return;
+    listen(playerTools, "pointerdown", (event) => {
+      if (event.pointerType === "mouse") resetTouchControlsForMouse();
+      else if (event.pointerType === "touch") enableTouchControls();
+      if (!(mobileControls || touchInputActive)) return;
       mobilePointerActive = true;
       revealMobileControls(false);
     });
     const releaseMobilePointer = () => {
-      if (!mobileControls || !mobilePointerActive) return;
+      if (!(mobileControls || touchInputActive) || !mobilePointerActive) return;
       mobilePointerActive = false;
       revealMobileControls();
     };
     listen(document, "pointerup", releaseMobilePointer);
     listen(document, "pointercancel", releaseMobilePointer);
+    const onVideoPointerDown = (event) => {
+      if (event.pointerType === "touch") {
+        touchClickPending = true;
+        enableTouchControls();
+      } else if (event.pointerType === "mouse") resetTouchControlsForMouse();
+    };
+    listen(video, "pointerdown", onVideoPointerDown);
+    listen(video, "touchstart", () => {
+      touchClickPending = true;
+      enableTouchControls();
+    });
+    listen(video, "pointercancel", () => {
+      touchClickPending = false;
+    });
+    listen(video, "touchcancel", () => {
+      touchClickPending = false;
+    });
+    listen(video, "mousedown", (event) => {
+      if (event.sourceCapabilities?.firesTouchEvents || touchClickPending)
+        return;
+      resetTouchControlsForMouse();
+    });
     const fullscreenSupported = Boolean(
       playerCard &&
       document.fullscreenEnabled !== false &&
@@ -1662,16 +1708,13 @@
       }
     };
     listen(playPauseButton, "click", togglePlayback);
-    listen(video, "click", () => {
-      const inPipDocument = Boolean(
-        pipWindow &&
-        !pipWindow.closed &&
-        video.ownerDocument === pipWindow.document,
-      );
-      if (mobileControls && !inPipDocument) {
-        revealMobileControls();
+    listen(video, "click", (event) => {
+      if (isTouchEvent(event) || touchClickPending || mobileControls) {
+        touchClickPending = false;
+        enableTouchControls();
         return;
       }
+      touchClickPending = false;
       if (castRemoteActive) {
         togglePlayback();
         return;
@@ -1978,9 +2021,7 @@
       }
       flushOnExit();
       disposed = true;
-      clearMobileControlsTimer();
-      mobilePointerActive = false;
-      playerCard?.classList.remove("b2-mobile-controls-visible");
+      clearTouchOverlayState();
       clearStatusFadeTimers();
       statusObserver.disconnect();
       localPlaySequence += 1;
