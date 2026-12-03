@@ -816,6 +816,35 @@ test("spacebar routes playback to Chromecast and respects pending commands", asy
     assert.equal(player.video.paused, true);
 });
 
+test("video clicks toggle Chromecast playback without starting local playback", async () => {
+    const player = createPlayer(async () => media(), {
+        testMediaFetch: true, remotePausePending: true,
+    });
+    await tick();
+    player.video.dispatch("loadedmetadata");
+    await tick();
+    const cast = player.context.window.cast;
+    cast.context.sessionListener({ sessionState: "SESSION_STARTED" });
+    await tick();
+    const remote = cast.session.getMediaSession();
+    player.video.dispatch("click");
+    assert.deepEqual(remote.pauseCalls, [null]);
+    assert.equal(player.video.playCalls || 0, 0);
+    player.video.dispatch("click");
+    assert.equal(remote.pauseCalls.length, 1, "pending commands cannot be duplicated");
+    remote.pauseSuccess();
+    remote.playerState = "PAUSED";
+    remote.updateListener(true);
+    player.video.dispatch("click");
+    assert.deepEqual(remote.playCalls, [null]);
+    assert.equal(player.video.playCalls || 0, 0);
+    remote.playerState = "IDLE";
+    remote.updateListener(true);
+    player.video.dispatch("click");
+    assert.equal(remote.playCalls.length, 1, "unsupported remote states remain unchanged");
+    assert.equal(player.video.playCalls || 0, 0);
+});
+
 test("Document Picture-in-Picture is hidden without API and tolerates rejection and rapid clicks", async () => {
     const unsupported = createPlayer(async () => ok());
     assert.equal(unsupported.elements["picture-in-picture"].hidden, true);

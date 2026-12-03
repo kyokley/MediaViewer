@@ -1423,6 +1423,10 @@
     };
     listen(playPauseButton, "click", togglePlayback);
     listen(video, "click", () => {
+      if (castRemoteActive) {
+        togglePlayback();
+        return;
+      }
       const ownerDocument = video.ownerDocument;
       if (
         !pipWindow ||
