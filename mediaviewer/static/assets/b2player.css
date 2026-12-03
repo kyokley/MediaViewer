@@ -406,10 +406,6 @@ body:not(.b2-pip-document) .b2-player-tools .b2-pip-timeline {
     background: rgb(0 0 0 / 44%);
 }
 
-body:not(.b2-pip-document) .b2-player-tools .b2-speed-control {
-    color: #fff;
-}
-
 body:not(.b2-pip-document) .b2-player-card:hover .b2-player-tools,
 body:not(.b2-pip-document) .b2-player-tools:has(:focus-visible) {
     opacity: 1;
@@ -461,26 +457,7 @@ body:not(.b2-pip-document) .b2-player-tools:has(:focus-visible) {
     max-height: 100%;
 }
 
-.b2-speed-control {
-    display: inline-flex;
-    align-items: center;
-    gap: .4rem;
-    color: var(--bs-secondary-color);
-    font-size: .85rem;
-}
-
-.b2-speed-control select {
-    min-height: 2.5rem;
-    max-width: 6.5rem;
-    padding: .35rem .5rem;
-    border: 1px solid var(--bs-border-color);
-    border-radius: .4rem;
-    background: var(--bs-body-bg);
-    color: var(--bs-body-color);
-}
-
 .b2-pip-volume input { width: 5.5rem; accent-color: var(--bs-primary); }
-.b2-pip-document .b2-speed-control,
 .b2-pip-document #player-fullscreen { display: none; }
 
 .b2-control-group {
@@ -654,11 +631,6 @@ body:not(.b2-pip-document) .b2-player-tools #cast-video {
 
 body:not(.b2-pip-document) .b2-player-tools .b2-pip-volume input {
     width: 4.5rem;
-}
-
-body:not(.b2-pip-document) .b2-player-tools .b2-speed-control select {
-    min-height: 2rem;
-    padding: .2rem .4rem;
 }
 
 body:not(.b2-pip-document) .b2-player-tools #cast-captions-toggle[aria-pressed="false"] .b2-captions-off,

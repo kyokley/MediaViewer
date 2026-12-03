@@ -69,9 +69,9 @@ function createNode(tagName = "div") {
 }
 
 function createPlayer(fetcher = async () => ({ ok: true, json: async () => ({ offset: null }) }), configPatch = {}, sharedRuntime = null) {
-    const ids = ["player-status", "play-pause", "seek-back", "seek-forward", "start-over", "binge-toggle", "cast-video", "cast-captions-toggle", "picture-in-picture", "pip-timeline", "pip-current-time", "pip-duration", "pip-hover-time", "pip-mute", "pip-volume", "playback-speed", "player-fullscreen"];
+    const ids = ["player-status", "play-pause", "seek-back", "seek-forward", "start-over", "binge-toggle", "cast-video", "cast-captions-toggle", "picture-in-picture", "pip-timeline", "pip-current-time", "pip-duration", "pip-hover-time", "pip-mute", "pip-volume", "player-fullscreen"];
     const elements = Object.fromEntries(ids.map((id) => [id, {
-        id, tagName: id === "playback-speed" ? "SELECT" : "BUTTON", textContent: id === "cast-captions-toggle" ? "Captions: Off" : id === "play-pause" ? "Play" : id === "pip-mute" ? "Mute" : "", attributes: id === "player-status" ? { "data-loading": "true" } : id === "cast-captions-toggle" ? { "aria-pressed": "false" } : id === "play-pause" ? { "aria-label": "Play video" } : id === "cast-video" ? { "aria-label": "Choose playback device", title: "Choose playback device" } : {}, listeners: {}, hidden: false, disabled: ["cast-captions-toggle", "play-pause", "cast-video"].includes(id), style: {}, value: id === "pip-volume" ? "1" : id === "playback-speed" ? "1" : "0", max: id === "pip-volume" ? "1" : "0",
+        id, tagName: "BUTTON", textContent: id === "cast-captions-toggle" ? "Captions: Off" : id === "play-pause" ? "Play" : id === "pip-mute" ? "Mute" : "", attributes: id === "player-status" ? { "data-loading": "true" } : id === "cast-captions-toggle" ? { "aria-pressed": "false" } : id === "play-pause" ? { "aria-label": "Play video" } : id === "cast-video" ? { "aria-label": "Choose playback device", title: "Choose playback device" } : {}, listeners: {}, hidden: false, disabled: ["cast-captions-toggle", "play-pause", "cast-video"].includes(id), style: {}, value: id === "pip-volume" ? "1" : "0", max: id === "pip-volume" ? "1" : "0",
         classes: new Set(),
         classList: { toggle(name, enabled) { enabled ? this.owner.classes.add(name) : this.owner.classes.delete(name); } },
           querySelector(selector) { return this.children?.[selector] || (selector === ".b2-control-text" ? this.children?.[".b2-control-label"]?.querySelector(selector) : null); },
@@ -165,7 +165,7 @@ function createPlayer(fetcher = async () => ({ ok: true, json: async () => ({ of
         get() { return this._html; },
     });
     const video = {
-        currentTime: 0, duration: 100, paused: true, controls: true, muted: false, volume: 1, playbackRate: 1, readyState: 0, children: [], loadCalls: 0,
+        currentTime: 0, duration: 100, paused: true, controls: true, muted: false, volume: 1, readyState: 0, children: [], loadCalls: 0,
         textTracks,
         append(child) {
             child.remove = () => {
@@ -203,12 +203,6 @@ function createPlayer(fetcher = async () => ({ ok: true, json: async () => ({ of
         },
         load() { this.loadCalls += 1; queueMicrotask(() => textTracks.dispatch("change")); },
     };
-    if (configPatch.playbackRateThrows) {
-        Object.defineProperty(video, "playbackRate", {
-            get() { return 1; },
-            set() { throw new Error("playback rate rejected"); },
-        });
-    }
     if (configPatch.airplaySupported) {
         video.pickerCalls = 0;
         video.webkitShowPlaybackTargetPicker = () => {
@@ -270,7 +264,6 @@ function createPlayer(fetcher = async () => ({ ok: true, json: async () => ({ of
     }
     bingeControls.appendChild(elements["binge-toggle"]);
     bingeControls.appendChild(elements["start-over"]);
-    optionControls.appendChild(elements["playback-speed"]);
     optionControls.appendChild(elements["player-fullscreen"]);
     const afterTools = createNode("div");
     card.appendChild(afterTools);
@@ -507,7 +500,6 @@ test("main player exposes the shared timeline and hover timestamp", () => {
     assert.match(styles, /body:not\(\.b2-pip-document\) \.b2-player-tools \.b2-option-controls\s*\{[^}]*margin-inline-start:\s*auto/);
     assert.match(styles, /body:not\(\.b2-pip-document\) \.b2-player-tools \.b2-control-text,[\s\S]*?display:\s*none/);
     assert.match(styles, /body:not\(\.b2-pip-document\) \.b2-player-tools \.b2-control-group > button\.btn\s*\{[^}]*min-height:\s*2rem;[^}]*font-size:\s*\.8rem/);
-    assert.match(styles, /body:not\(\.b2-pip-document\) \.b2-player-tools \.b2-speed-control select\s*\{[^}]*min-height:\s*2rem/);
     assert.match(styles, /body:not\(\.b2-pip-document\) \.b2-player-card:hover \.b2-player-tools,\s*body:not\(\.b2-pip-document\) \.b2-player-tools:has\(:focus-visible\)/);
     assert.match(styles, /@media\s*\(hover:\s*none\)\s*\{[^}]*body:not\(\.b2-pip-document\) \.b2-player-tools\s*\{[^}]*opacity:\s*1;[^}]*pointer-events:\s*auto/);
     assert.match(styles, /@media\s*\(prefers-reduced-motion:\s*reduce\)\s*\{[^}]*body:not\(\.b2-pip-document\) \.b2-player-tools\s*\{[^}]*transition:\s*none/);
@@ -527,6 +519,12 @@ test("main player exposes the shared timeline and hover timestamp", () => {
     assert.match(template, /<\/section>\s*<div class="b2-control-group justify-content-center my-2">[\s\S]*?id="start-over"[\s\S]*?id="binge-toggle"/);
     assert.match(styles, /\.b2-pip-document \.b2-player-tools\s*\{[^}]*flex-direction:\s*row;[^}]*flex-wrap:\s*nowrap/);
     assert.match(styles, /\.b2-pip-document \.b2-control-group > button\.btn\s*\{[^}]*min-height:\s*2rem;[^}]*font-size:\s*\.8rem/);
+});
+
+test("main overlay omits playback-speed control and handlers", () => {
+    assert.doesNotMatch(template, /b2-speed-control|playback-speed|Playback speed/);
+    assert.doesNotMatch(source, /playback-speed|speedSelect|syncPlaybackRate/);
+    assert.doesNotMatch(styles, /\.b2-speed-control/);
 });
 
 test("main timeline previews clamped local time without seeking", async () => {
@@ -555,14 +553,13 @@ test("main timeline previews clamped local time without seeking", async () => {
     assert.equal(player.elements["pip-hover-time"].hidden, true);
 });
 
-test("main custom controls replace native controls and synchronize local volume and speed", async () => {
+test("main custom controls replace native controls and synchronize local volume", async () => {
     const player = createPlayer(async () => media(), { testMediaFetch: true });
     assert.equal(player.video.controls, false);
     await tick();
     player.video.dispatch("loadedmetadata");
     const mute = player.elements["pip-mute"];
     const volume = player.elements["pip-volume"];
-    const speed = player.elements["playback-speed"];
     assert.equal(mute.hidden, false);
     assert.equal(player.volumeLabel.hidden, false);
     mute.click();
@@ -573,37 +570,16 @@ test("main custom controls replace native controls and synchronize local volume 
     volume.value = "0.4";
     volume.dispatch("input");
     assert.equal(player.video.volume, 0.4);
-    speed.value = "1.5";
-    speed.dispatch("change");
-    assert.equal(player.video.playbackRate, 1.5);
-    const speedKey = { key: "ArrowRight", target: speed, prevented: false, preventDefault() { this.prevented = true; } };
-    player.documentListeners.keydown(speedKey);
-    assert.equal(speedKey.prevented, false, "timeline shortcuts do not hijack focused speed selection");
-    speed.value = "3";
-    speed.dispatch("change");
-    assert.equal(speed.value, "1.5", "unsupported speed restores actual playback rate");
-    player.video.playbackRate = 0.75;
-    player.video.dispatch("ratechange");
-    assert.equal(speed.value, "0.75");
     const cast = player.context.window.cast;
     cast.context.sessionListener({ sessionState: "SESSION_STARTED" });
     await tick();
-    assert.equal(speed.disabled, true, "local playback speed is unavailable while casting");
-    speed.value = "2";
-    speed.dispatch("change");
-    assert.equal(player.video.playbackRate, 0.75, "speed changes never affect hidden local media during Cast");
+    assert.equal(mute.disabled, true, "local mute is unavailable while casting");
+    assert.equal(volume.disabled, true, "local volume is unavailable while casting");
     cast.context.sessionListener({ sessionState: "SESSION_ENDED" });
-    assert.equal(speed.disabled, false);
+    assert.equal(mute.disabled, false);
+    assert.equal(volume.disabled, false);
     assert.equal(player.video.controls, false);
     player.context.window.MediaViewerPlayer.dispose();
-    const failingRate = createPlayer(async () => media(), {
-        testMediaFetch: true,
-        playbackRateThrows: true,
-    });
-    failingRate.elements["playback-speed"].value = "2";
-    failingRate.elements["playback-speed"].dispatch("change");
-    assert.equal(failingRate.elements["playback-speed"].value, "1", "rejected speed change restores actual rate");
-    failingRate.context.window.MediaViewerPlayer.dispose();
 });
 
 test("main video clicks toggle safe local playback after resume is ready", async () => {
@@ -1647,7 +1623,7 @@ test("custom player omits native controls while wireless playback remains availa
     assert.doesNotMatch(video[0], /\scontrols(?:\s|>)/);
     assert.match(video[0], /\scontrolslist="[^"]*\bnoremoteplayback\b[^"]*"/);
     assert.doesNotMatch(video[0], /\sdisableRemotePlayback(?:\s|=|>)/);
-    assert.match(template, /id="playback-speed"[^>]*aria-label="Playback speed"/);
+    assert.doesNotMatch(template, /playback-speed|Playback speed/);
     assert.match(template, /id="player-fullscreen"[^>]*aria-label="Enter Fullscreen"/);
 });
 
