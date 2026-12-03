@@ -140,13 +140,15 @@
                             </svg>
                         </span>
                     </button>
-                    {% if next_url %}<button class="btn {% if player_config.binge_mode %}btn-success{% else %}btn-danger{% endif %}"
-        id="binge-toggle"
-        type="button"
-        aria-pressed="{{ player_config.binge_mode|yesno:'true,false' }}"><span class="b2-control-label">Binge Mode: {% if player_config.binge_mode %}On{% else %}Off{% endif %}</span><span class="b2-control-size" aria-hidden="true">Binge Mode: On</span><span class="b2-control-size" aria-hidden="true">Binge Mode: Off</span></button>{% endif %}
                 </div>
             </div>
         </section>
+        {% if next_url %}<div class="b2-control-group justify-content-center my-2">
+            <button class="btn {% if player_config.binge_mode %}btn-success{% else %}btn-danger{% endif %}"
+                    id="binge-toggle"
+                    type="button"
+                    aria-pressed="{{ player_config.binge_mode|yesno:'true,false' }}"><span class="b2-control-label">Binge Mode: {% if player_config.binge_mode %}On{% else %}Off{% endif %}</span><span class="b2-control-size" aria-hidden="true">Binge Mode: On</span><span class="b2-control-size" aria-hidden="true">Binge Mode: Off</span></button>
+        </div>{% endif %}
         <nav class="b2-episode-nav" aria-label="Episode navigation">
             {% if previous_url %}<a class="btn btn-info" href="{{ previous_url }}"><i class="bi-arrow-left-circle-fill"></i> Previous Episode</a>{% endif %}
             {% if next_url %}<a class="btn btn-info" href="{{ next_url }}">Next Episode <i class="bi-arrow-right-circle-fill"></i></a>{% endif %}
