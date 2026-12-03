@@ -79,6 +79,8 @@ body.b2-pip-document {
     transition: opacity .5s ease;
 }
 
+.b2-pip-document .b2-player-control-row { display: contents; }
+
 .b2-pip-document:hover .b2-player-tools,
 .b2-pip-document .b2-player-tools:has(:focus-visible) {
     opacity: 1;
@@ -580,6 +582,88 @@ body:not(.b2-pip-document) .b2-player-tools:has(:focus-visible) {
     }
     .b2-option-controls { padding-top: .75rem; border-top: 1px solid var(--bs-border-color); }
     .b2-player-card:fullscreen .b2-player-tools { gap: .5rem; }
+}
+
+body:not(.b2-pip-document) .b2-player-tools {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-start;
+    gap: .35rem;
+    overflow-x: auto;
+    overflow-y: auto;
+}
+
+body:not(.b2-pip-document) .b2-player-control-row {
+    display: flex;
+    flex: 1 0 100%;
+    flex-wrap: nowrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: .35rem;
+    min-width: 0;
+    max-width: 100%;
+    overflow-x: auto;
+    overflow-y: hidden;
+}
+
+body:not(.b2-pip-document) .b2-player-tools .b2-control-group {
+    flex: 0 0 auto;
+    flex-wrap: nowrap;
+    gap: .35rem;
+    min-width: max-content;
+}
+
+body:not(.b2-pip-document) .b2-player-tools .b2-transport-controls {
+    display: flex;
+    justify-content: flex-start;
+}
+
+body:not(.b2-pip-document) .b2-player-tools .b2-option-controls {
+    justify-content: flex-end;
+    margin-inline-start: auto;
+}
+
+body:not(.b2-pip-document) .b2-player-tools .b2-control-group > button.btn {
+    min-height: 2rem;
+    padding: .25rem .5rem;
+    font-size: .8rem;
+}
+
+body:not(.b2-pip-document) .b2-player-tools .b2-control-text,
+body:not(.b2-pip-document) .b2-player-tools .b2-control-size {
+    display: none;
+}
+
+body:not(.b2-pip-document) .b2-player-tools .b2-control-label {
+    display: inline-flex;
+    align-items: center;
+    gap: .2rem;
+}
+
+body:not(.b2-pip-document) .b2-player-tools .b2-control-label > i,
+body:not(.b2-pip-document) .b2-player-tools > .b2-option-controls > button > i {
+    font-size: 1rem;
+    line-height: 1;
+}
+
+body:not(.b2-pip-document) .b2-player-tools #cast-video {
+    height: 2rem;
+    padding: .25rem .5rem;
+}
+
+body:not(.b2-pip-document) .b2-player-tools .b2-pip-volume input {
+    width: 4.5rem;
+}
+
+body:not(.b2-pip-document) .b2-player-tools .b2-speed-control select {
+    min-height: 2rem;
+    padding: .2rem .4rem;
+}
+
+body:not(.b2-pip-document) .b2-player-tools #cast-captions-toggle[aria-pressed="false"] .b2-captions-off,
+body:not(.b2-pip-document) .b2-player-tools #cast-captions-toggle[aria-pressed="true"] .b2-captions-on {
+    display: inline-block;
 }
 
 @media (prefers-reduced-motion: no-preference) {
