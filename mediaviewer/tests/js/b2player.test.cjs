@@ -69,9 +69,9 @@ function createNode(tagName = "div") {
 }
 
 function createPlayer(fetcher = async () => ({ ok: true, json: async () => ({ offset: null }) }), configPatch = {}, sharedRuntime = null) {
-    const ids = ["player-status", "play-pause", "seek-back", "seek-forward", "start-over", "binge-toggle", "cast-video", "cast-captions-toggle", "picture-in-picture", "pip-timeline", "pip-current-time", "pip-duration", "pip-hover-time", "pip-mute", "pip-volume"];
+    const ids = ["player-status", "play-pause", "seek-back", "seek-forward", "start-over", "binge-toggle", "cast-video", "cast-captions-toggle", "picture-in-picture", "pip-timeline", "pip-current-time", "pip-duration", "pip-hover-time", "pip-mute", "pip-volume", "playback-speed", "player-fullscreen"];
     const elements = Object.fromEntries(ids.map((id) => [id, {
-        id, textContent: id === "cast-captions-toggle" ? "Captions: Off" : id === "play-pause" ? "Play" : id === "pip-mute" ? "Mute" : "", attributes: id === "player-status" ? { "data-loading": "true" } : id === "cast-captions-toggle" ? { "aria-pressed": "false" } : id === "play-pause" ? { "aria-label": "Play video" } : id === "cast-video" ? { "aria-label": "Choose playback device", title: "Choose playback device" } : {}, listeners: {}, hidden: id === "pip-mute", disabled: ["cast-captions-toggle", "play-pause", "cast-video"].includes(id), style: {}, value: id === "pip-volume" ? "1" : "0", max: id === "pip-volume" ? "1" : "0",
+        id, tagName: id === "playback-speed" ? "SELECT" : "BUTTON", textContent: id === "cast-captions-toggle" ? "Captions: Off" : id === "play-pause" ? "Play" : id === "pip-mute" ? "Mute" : "", attributes: id === "player-status" ? { "data-loading": "true" } : id === "cast-captions-toggle" ? { "aria-pressed": "false" } : id === "play-pause" ? { "aria-label": "Play video" } : id === "cast-video" ? { "aria-label": "Choose playback device", title: "Choose playback device" } : {}, listeners: {}, hidden: false, disabled: ["cast-captions-toggle", "play-pause", "cast-video"].includes(id), style: {}, value: id === "pip-volume" ? "1" : id === "playback-speed" ? "1" : "0", max: id === "pip-volume" ? "1" : "0",
         classes: new Set(),
         classList: { toggle(name, enabled) { enabled ? this.owner.classes.add(name) : this.owner.classes.delete(name); } },
           querySelector(selector) { return this.children?.[selector] || (selector === ".b2-control-text" ? this.children?.[".b2-control-label"]?.querySelector(selector) : null); },
@@ -165,7 +165,7 @@ function createPlayer(fetcher = async () => ({ ok: true, json: async () => ({ of
         get() { return this._html; },
     });
     const video = {
-        currentTime: 0, duration: 100, paused: true, controls: true, muted: false, volume: 1, readyState: 0, children: [], loadCalls: 0,
+        currentTime: 0, duration: 100, paused: true, controls: true, muted: false, volume: 1, playbackRate: 1, readyState: 0, children: [], loadCalls: 0,
         textTracks,
         append(child) {
             child.remove = () => {
@@ -203,6 +203,12 @@ function createPlayer(fetcher = async () => ({ ok: true, json: async () => ({ of
         },
         load() { this.loadCalls += 1; queueMicrotask(() => textTracks.dispatch("change")); },
     };
+    if (configPatch.playbackRateThrows) {
+        Object.defineProperty(video, "playbackRate", {
+            get() { return 1; },
+            set() { throw new Error("playback rate rejected"); },
+        });
+    }
     if (configPatch.airplaySupported) {
         video.pickerCalls = 0;
         video.webkitShowPlaybackTargetPicker = () => {
@@ -226,7 +232,7 @@ function createPlayer(fetcher = async () => ({ ok: true, json: async () => ({ of
     elements["pip-timeline"].closest = () => timelineLabel;
     timelineLabel.appendChild(elements["pip-timeline"]);
     const volumeLabel = createNode("label");
-    volumeLabel.hidden = true;
+    volumeLabel.hidden = false;
     volumeLabel.className = "b2-pip-volume";
     elements["pip-volume"].closest = () => volumeLabel;
     volumeLabel.appendChild(elements["pip-volume"]);
@@ -257,6 +263,8 @@ function createPlayer(fetcher = async () => ({ ok: true, json: async () => ({ of
     for (const id of ["cast-captions-toggle", "picture-in-picture", "cast-video", "binge-toggle"]) {
         if (elements[id]) optionControls.appendChild(elements[id]);
     }
+    optionControls.appendChild(elements["playback-speed"]);
+    optionControls.appendChild(elements["player-fullscreen"]);
     const afterTools = createNode("div");
     card.appendChild(afterTools);
     const documentNode = createNode("document");
@@ -427,6 +435,29 @@ function createPlayer(fetcher = async () => ({ ok: true, json: async () => ({ of
         setInterval(fn) { const id = nextInterval++; intervals.set(id, fn); return id; },
         clearInterval(id) { intervals.delete(id); },
     };
+    context.document.fullscreenEnabled = configPatch.fullscreenEnabled !== false;
+    context.document.fullscreenElement = configPatch.initialFullscreenElement || null;
+    context.document.exitFullscreen = () => {
+        context.document.exitFullscreenCalls = (context.document.exitFullscreenCalls || 0) + 1;
+        if (configPatch.fullscreenExitThrows) throw new Error("fullscreen exit failed");
+        const result = configPatch.fullscreenExitDeferred?.promise || Promise.resolve();
+        return Promise.resolve(result).then(() => {
+            context.document.fullscreenElement = null;
+            documentListeners.fullscreenchange?.();
+        });
+    };
+    context.document.dispatchFullscreenChange = () => documentListeners.fullscreenchange?.();
+    if (!configPatch.fullscreenUnsupported) {
+        card.requestFullscreen = () => {
+            card.fullscreenRequestCalls = (card.fullscreenRequestCalls || 0) + 1;
+            if (configPatch.fullscreenRequestThrows) throw new Error("fullscreen request failed");
+            const result = configPatch.fullscreenRequestDeferred?.promise || Promise.resolve();
+            return Promise.resolve(result).then(() => {
+                context.document.fullscreenElement = card;
+                documentListeners.fullscreenchange?.();
+            });
+        };
+    }
     vm.runInNewContext(source, context);
     return { elements, video, requests, intervals, timeouts, advanceTimeouts, navigations, nextAnchorClicks, documentListeners, windowListeners, context, makeMediaSession, videoListeners: listeners, card, frame, tools, timelineLabel, volumeLabel, transportControls, optionControls, main, originalParent, originalNextSibling, originalToolsNextSibling, originalTimelineNextSibling, originalVolumeNextSibling, pipWindow, stylesheet };
 }
@@ -454,7 +485,7 @@ test("Document Picture-in-Picture custom controls and stylesheet hooks exist", (
     assert.match(styles, /\.b2-pip-document \.b2-pip-timeline\s*\{[^}]*inset:\s*auto \.5rem 3\.25rem/);
     assert.doesNotMatch(styles, /\.b2-player-tools:focus-within/);
     assert.match(template, /id="pip-timeline"\s+type="range"/);
-    assert.match(template, /id="pip-mute"[^>]*hidden/);
+    assert.doesNotMatch(template, /id="pip-mute"[^>]*hidden/);
     assert.match(template, /id="pip-volume"[^>]*type="range"/);
 });
 
@@ -488,6 +519,162 @@ test("main timeline previews clamped local time without seeking", async () => {
     timeline.dispatch("pointermove", { clientX: 300, pointerType: "mouse" });
     timeline.dispatch("pointerleave");
     assert.equal(player.elements["pip-hover-time"].hidden, true);
+});
+
+test("main custom controls replace native controls and synchronize local volume and speed", async () => {
+    const player = createPlayer(async () => media(), { testMediaFetch: true });
+    assert.equal(player.video.controls, false);
+    await tick();
+    player.video.dispatch("loadedmetadata");
+    const mute = player.elements["pip-mute"];
+    const volume = player.elements["pip-volume"];
+    const speed = player.elements["playback-speed"];
+    assert.equal(mute.hidden, false);
+    assert.equal(player.volumeLabel.hidden, false);
+    mute.click();
+    assert.equal(player.video.muted, true);
+    assert.equal(mute.attributes["aria-pressed"], "true");
+    mute.click();
+    assert.equal(player.video.muted, false);
+    volume.value = "0.4";
+    volume.dispatch("input");
+    assert.equal(player.video.volume, 0.4);
+    speed.value = "1.5";
+    speed.dispatch("change");
+    assert.equal(player.video.playbackRate, 1.5);
+    const speedKey = { key: "ArrowRight", target: speed, prevented: false, preventDefault() { this.prevented = true; } };
+    player.documentListeners.keydown(speedKey);
+    assert.equal(speedKey.prevented, false, "timeline shortcuts do not hijack focused speed selection");
+    speed.value = "3";
+    speed.dispatch("change");
+    assert.equal(speed.value, "1.5", "unsupported speed restores actual playback rate");
+    player.video.playbackRate = 0.75;
+    player.video.dispatch("ratechange");
+    assert.equal(speed.value, "0.75");
+    const cast = player.context.window.cast;
+    cast.context.sessionListener({ sessionState: "SESSION_STARTED" });
+    await tick();
+    assert.equal(speed.disabled, true, "local playback speed is unavailable while casting");
+    speed.value = "2";
+    speed.dispatch("change");
+    assert.equal(player.video.playbackRate, 0.75, "speed changes never affect hidden local media during Cast");
+    cast.context.sessionListener({ sessionState: "SESSION_ENDED" });
+    assert.equal(speed.disabled, false);
+    assert.equal(player.video.controls, false);
+    player.context.window.MediaViewerPlayer.dispose();
+    const failingRate = createPlayer(async () => media(), {
+        testMediaFetch: true,
+        playbackRateThrows: true,
+    });
+    failingRate.elements["playback-speed"].value = "2";
+    failingRate.elements["playback-speed"].dispatch("change");
+    assert.equal(failingRate.elements["playback-speed"].value, "1", "rejected speed change restores actual rate");
+    failingRate.context.window.MediaViewerPlayer.dispose();
+});
+
+test("main video clicks toggle safe local playback after resume is ready", async () => {
+    const player = createPlayer(async () => media(), { testMediaFetch: true });
+    await tick();
+    player.video.dispatch("loadedmetadata");
+    await tick();
+    player.video.dispatch("click");
+    await tick();
+    assert.equal(player.video.paused, false);
+    player.video.dispatch("click");
+    assert.equal(player.video.paused, true);
+    assert.equal(player.video.controls, false);
+    player.context.window.MediaViewerPlayer.dispose();
+});
+
+test("fullscreen uses player card, syncs state, and preserves custom controls", async () => {
+    const player = createPlayer(async () => media(), { testMediaFetch: true });
+    const button = player.elements["player-fullscreen"];
+    assert.equal(button.hidden, false);
+    assert.equal(button.disabled, false);
+    await button.click();
+    assert.equal(player.card.fullscreenRequestCalls, 1);
+    assert.equal(player.context.document.fullscreenElement, player.card);
+    assert.equal(button.attributes["aria-label"], "Exit Fullscreen");
+    assert.equal(button.attributes["aria-pressed"], "true");
+    assert.equal(player.video.controls, false);
+    player.context.document.fullscreenElement = null;
+    player.context.document.dispatchFullscreenChange();
+    assert.equal(button.attributes["aria-label"], "Enter Fullscreen", "Escape or external exit updates label");
+    assert.equal(button.attributes["aria-pressed"], "false");
+    await button.click();
+    player.context.document.fullscreenElement = player.card;
+    player.context.document.dispatchFullscreenChange();
+    await button.click();
+    assert.equal(player.context.document.exitFullscreenCalls, 1);
+    assert.equal(player.context.document.fullscreenElement, null);
+    assert.equal(player.video.controls, false);
+    player.context.window.MediaViewerPlayer.dispose();
+});
+
+test("fullscreen rejects unsupported, failed, pending, and PiP requests safely", async () => {
+    for (const config of [
+        { fullscreenEnabled: false },
+        { fullscreenUnsupported: true },
+    ]) {
+        const unsupported = createPlayer(async () => ok(), config);
+        assert.equal(unsupported.elements["player-fullscreen"].hidden, true);
+        assert.equal(unsupported.elements["player-fullscreen"].disabled, true);
+        unsupported.context.window.MediaViewerPlayer.dispose();
+    }
+    const throwing = createPlayer(async () => ok(), { fullscreenRequestThrows: true });
+    await throwing.elements["player-fullscreen"].click();
+    assert.equal(throwing.elements["player-fullscreen"].disabled, false);
+    assert.equal(throwing.context.document.fullscreenElement, null);
+    const denied = createPlayer(async () => ok(), {
+        fullscreenRequestDeferred: { promise: Promise.reject(new Error("denied")) },
+    });
+    await denied.elements["player-fullscreen"].click();
+    assert.equal(denied.elements["player-fullscreen"].disabled, false);
+    assert.equal(denied.context.document.fullscreenElement, null);
+    denied.context.window.MediaViewerPlayer.dispose();
+    const pending = deferred();
+    const pipWindow = {
+        document: Object.assign(createNode("document"), { documentElement: createNode("html"), body: createNode("body"), head: createNode("head"), createElement(tag) { return createNode(tag); } }),
+        listeners: {}, addEventListener(type, fn) { this.listeners[type] = fn; }, close() {},
+    };
+    const waiting = createPlayer(async () => ok(), {
+        fullscreenRequestDeferred: pending,
+        documentPictureInPicture: { requestWindow: () => Promise.resolve(pipWindow) },
+    });
+    const enter = waiting.elements["player-fullscreen"].click();
+    assert.equal(waiting.elements["player-fullscreen"].disabled, true);
+    waiting.elements["player-fullscreen"].click();
+    assert.equal(waiting.card.fullscreenRequestCalls, 1, "pending request cannot be duplicated");
+    pending.resolve();
+    await enter;
+    await waiting.elements["picture-in-picture"].click();
+    assert.equal(waiting.elements["player-fullscreen"].disabled, true);
+    assert.equal(waiting.context.document.fullscreenElement, waiting.card);
+    waiting.context.window.MediaViewerPlayer.dispose();
+    await tick();
+    assert.equal(waiting.context.document.fullscreenElement, null);
+});
+
+test("fullscreen disposal removes listener and exits only this player's fullscreen", async () => {
+    const otherCard = {};
+    const unrelated = createPlayer(async () => ok(), { initialFullscreenElement: otherCard });
+    unrelated.context.window.MediaViewerPlayer.dispose();
+    assert.equal(unrelated.context.document.exitFullscreenCalls || 0, 0);
+
+    const player = createPlayer(async () => ok());
+    await player.elements["player-fullscreen"].click();
+    player.context.window.MediaViewerPlayer.dispose();
+    await tick();
+    assert.equal(player.context.document.fullscreenElement, null);
+    assert.equal(player.documentListeners.fullscreenchange, undefined);
+
+    const lateRequest = deferred();
+    const late = createPlayer(async () => ok(), { fullscreenRequestDeferred: lateRequest });
+    const request = late.elements["player-fullscreen"].click();
+    late.context.window.MediaViewerPlayer.dispose();
+    lateRequest.resolve();
+    await request;
+    assert.equal(late.context.document.fullscreenElement, null, "late completion cannot leave disposed card fullscreen");
 });
 
 test("Chromecast timeline uses matching remote time, seeks remotely, and refreshes cleanly", async () => {
@@ -566,10 +753,10 @@ test("Document Picture-in-Picture moves the existing player and restores it on c
     const timeline = player.elements["pip-timeline"];
     const mute = player.elements["pip-mute"];
     const volume = player.elements["pip-volume"];
-    assert.equal(player.video.controls, true, "native controls remain enabled on the page");
+    assert.equal(player.video.controls, false, "custom controls replace native controls on the page");
     assert.equal(player.timelineLabel.hidden, false);
-    assert.equal(mute.hidden, true);
-    assert.equal(player.volumeLabel.hidden, true);
+    assert.equal(mute.hidden, false);
+    assert.equal(player.volumeLabel.hidden, false);
     assert.equal(player.tools.parentNode, player.card);
     assert.equal(player.timelineLabel.parentNode, player.frame);
     assert.equal(player.timelineLabel.nextSibling, player.originalTimelineNextSibling);
@@ -687,7 +874,7 @@ test("Document Picture-in-Picture moves the existing player and restores it on c
 
     await button.click();
     assert.equal(pipWindow.closeCalls, 1);
-    assert.equal(player.video.controls, true);
+    assert.equal(player.video.controls, false);
     assert.equal(player.tools.parentNode, player.card);
     assert.equal(player.elements["play-pause"], playPause, "restoration keeps the same play button");
     assert.equal(player.elements["cast-captions-toggle"], captions, "restoration keeps the same captions button");
@@ -699,8 +886,8 @@ test("Document Picture-in-Picture moves the existing player and restores it on c
     assert.equal(player.timelineLabel.nextSibling, player.originalTimelineNextSibling);
     assert.equal(player.volumeLabel.parentNode, player.transportControls);
     assert.equal(player.volumeLabel.nextSibling, player.originalVolumeNextSibling);
-    assert.equal(mute.hidden, true);
-    assert.equal(player.volumeLabel.hidden, true);
+    assert.equal(mute.hidden, false);
+    assert.equal(player.volumeLabel.hidden, false);
     assert.equal(player.card.parentNode, player.originalParent);
     assert.equal(player.card.nextSibling, player.originalNextSibling);
     assert.equal(player.card.classList.contains("b2-player-card-pip"), false);
@@ -717,7 +904,7 @@ test("Document Picture-in-Picture moves the existing player and restores it on c
     assert.equal(player.timelineLabel.nextSibling, player.originalTimelineNextSibling);
     assert.equal(player.volumeLabel.parentNode, player.transportControls);
     assert.equal(player.volumeLabel.nextSibling, player.originalVolumeNextSibling);
-    assert.equal(player.video.controls, true);
+    assert.equal(player.video.controls, false);
 });
 
 test("left and right arrows seek ten seconds in the main player and Document PiP", async () => {
@@ -863,7 +1050,7 @@ test("spacebar toggles playback in the main player and Document PiP without over
     assert.equal(player.documentListeners.keydown, undefined);
 });
 
-test("spacebar leaves a focused video's native controls to the browser", async () => {
+test("spacebar toggles a focused video with native controls disabled", async () => {
     const player = createPlayer(async () => media(), { testMediaFetch: true });
     await tick();
     player.video.dispatch("loadedmetadata");
@@ -873,16 +1060,10 @@ test("spacebar leaves a focused video's native controls to the browser", async (
         const event = spacebarEvent(player.video);
         player.documentListeners.keydown(event);
         await tick();
-        assert.equal(player.video.paused, paused, "custom shortcut does not duplicate the browser's toggle");
-        assert.equal(event.prevented, false, "native video keyboard behavior remains available");
+        assert.equal(player.video.paused, !paused, "custom shortcut toggles focused video playback");
+        assert.equal(event.prevented, true);
     }
-    assert.equal(player.video.playCalls || 0, 0);
-    player.video.controls = false;
-    const custom = spacebarEvent(player.video);
-    player.documentListeners.keydown(custom);
-    await tick();
-    assert.equal(player.video.paused, false, "focused video without native controls uses the custom shortcut");
-    assert.equal(custom.prevented, true);
+    assert.equal(player.video.playCalls || 0, 1);
 });
 
 test("spacebar routes playback to Chromecast and respects pending commands", async () => {
@@ -973,12 +1154,12 @@ test("Document Picture-in-Picture is hidden without API and tolerates rejection 
     assert.equal(partialWindow.closeCalls, 1);
     assert.equal(partial.card.parentNode, partial.originalParent);
     assert.equal(partial.card.nextSibling, partial.originalNextSibling);
-    assert.equal(partial.video.controls, true);
+    assert.equal(partial.video.controls, false);
     assert.equal(partial.tools.parentNode, partial.card);
     assert.equal(partial.timelineLabel.parentNode, partial.frame);
     assert.equal(partial.timelineLabel.hidden, false);
-    assert.equal(partial.volumeLabel.hidden, true);
-    assert.equal(partial.elements["pip-mute"].hidden, true);
+    assert.equal(partial.volumeLabel.hidden, false);
+    assert.equal(partial.elements["pip-mute"].hidden, false);
 });
 
 test("Document Picture-in-Picture restores and closes on main pagehide or disposal, including late resolution", async () => {
@@ -1003,10 +1184,10 @@ test("Document Picture-in-Picture restores and closes on main pagehide or dispos
         assert.equal(player.timelineLabel.nextSibling, player.originalTimelineNextSibling);
         assert.equal(player.volumeLabel.parentNode, player.transportControls);
         assert.equal(player.volumeLabel.nextSibling, player.originalVolumeNextSibling);
-        assert.equal(player.video.controls, true);
+        assert.equal(player.video.controls, false);
         assert.equal(player.timelineLabel.hidden, false);
-        assert.equal(player.volumeLabel.hidden, true);
-        assert.equal(player.elements["pip-mute"].hidden, true);
+        assert.equal(player.volumeLabel.hidden, false);
+        assert.equal(player.elements["pip-mute"].hidden, false);
         if (ending === "dispose") {
             assert.equal(player.videoListeners.get("volumechange")?.length || 0, 0);
             assert.equal(player.elements["pip-timeline"].listeners.input, undefined);
@@ -1407,12 +1588,14 @@ test("shared wireless control shows its icon and cast label", () => {
     assert.doesNotMatch(template, /google-cast-launcher|id="airplay-video"/);
 });
 
-test("native Cast controls are hidden while wireless playback remains available", () => {
+test("custom player omits native controls while wireless playback remains available", () => {
     const video = template.match(/<video\b[^>]*id="b2-video"[^>]*>/);
     assert(video);
-    assert.match(video[0], /\scontrols(?:\s|>)/);
+    assert.doesNotMatch(video[0], /\scontrols(?:\s|>)/);
     assert.match(video[0], /\scontrolslist="[^"]*\bnoremoteplayback\b[^"]*"/);
     assert.doesNotMatch(video[0], /\sdisableRemotePlayback(?:\s|=|>)/);
+    assert.match(template, /id="playback-speed"[^>]*aria-label="Playback speed"/);
+    assert.match(template, /id="player-fullscreen"[^>]*aria-label="Enter Fullscreen"/);
 });
 
 test("Captions toggle is accessible, always visible, and initially unavailable", () => {
@@ -1857,7 +2040,7 @@ test("AirPlay selection leaves playback, seek, and captions local", async () => 
     await tick();
     assert.equal(player.video.playCalls, 1);
     assert.equal(player.context.window.cast, undefined);
-    assert.equal(player.video.controls, true);
+    assert.equal(player.video.controls, false);
 });
 
 test("shared wireless button honors active routes then Cast and AirPlay availability", async () => {
@@ -2041,7 +2224,7 @@ test("Cast SDK initializes receiver and enables the shared control before playba
     assert.equal(player.video.controls, false);
     assert.equal(player.video.playCalls || 0, 0);
     cast.context.sessionListener({ sessionState: "SESSION_ENDED" });
-    assert.equal(player.video.controls, true);
+    assert.equal(player.video.controls, false);
 });
 
 test("Cast load includes signed subtitle tracks and activates first track when captions are enabled", async () => {
@@ -2121,7 +2304,7 @@ test("Cast resume reuses matching media and ignores other media and intermediate
     const otherCast = other.context.window.cast;
     otherCast.context.sessionListener({ sessionState: "SESSION_RESUMED" });
     assert.equal(otherCast.session.loadCalls, 0);
-    assert.equal(other.video.controls, true);
+    assert.equal(other.video.controls, false);
 });
 
 test("Cast waits for saved resume position before loading and ignores stale callbacks after disconnect", async () => {
@@ -2144,7 +2327,7 @@ test("Cast waits for saved resume position before loading and ignores stale call
     cast.context.sessionListener({ sessionState: "SESSION_ENDED" });
     load.resolve();
     await tick();
-    assert.equal(player.video.controls, true);
+    assert.equal(player.video.controls, false);
     assert.equal(player.elements["player-status"].textContent, "Casting ended. Press play to continue here.");
 });
 
@@ -2510,7 +2693,7 @@ test("Cast media failure restores local controls without exposing SDK errors", a
     const cast = player.context.window.cast;
     cast.context.sessionListener({ sessionState: "SESSION_STARTED" });
     await tick();
-    assert.equal(player.video.controls, true);
+    assert.equal(player.video.controls, false);
     assert.match(player.elements["player-status"].textContent, /Could not start casting/);
     assert.doesNotMatch(player.elements["player-status"].textContent, /failed/);
     assert.equal(cast.session.eventListeners["media-session"], undefined);
@@ -2523,7 +2706,7 @@ test("Cast synchronous load throw cleans session listeners and restores local co
     await tick();
     const cast = player.context.window.cast;
     cast.context.sessionListener({ sessionState: "SESSION_STARTED" });
-    assert.equal(player.video.controls, true);
+    assert.equal(player.video.controls, false);
     assert.equal(cast.session.eventListeners["media-session"], undefined);
     assert.match(player.elements["player-status"].textContent, /Could not start casting/);
 });
@@ -2535,7 +2718,7 @@ test("Cast resolved load error code restores local playback without leaking the 
     await tick();
     player.context.window.cast.context.sessionListener({ sessionState: "SESSION_STARTED" });
     await tick();
-    assert.equal(player.video.controls, true);
+    assert.equal(player.video.controls, false);
     assert.match(player.elements["player-status"].textContent, /Could not start casting/);
     assert.doesNotMatch(player.elements["player-status"].textContent, /LOAD_FAILED_SECRET/);
 });

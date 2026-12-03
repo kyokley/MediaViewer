@@ -28,11 +28,14 @@
     const configNode = document.getElementById("b2-player-config");
     if (!video || !status || !configNode) return null;
     let disposed = false;
+    let castRemoteActive = false;
     const listeners = [];
     const playerCard = video.closest(".b2-player-card");
     const playerTools = playerCard?.querySelector?.(".b2-player-tools");
     const playerFrame = video.parentNode;
     const pipButton = document.getElementById("picture-in-picture");
+    const fullscreenButton = document.getElementById("player-fullscreen");
+    const speedSelect = document.getElementById("playback-speed");
     const seekBackButton = document.getElementById("seek-back");
     const seekForwardButton = document.getElementById("seek-forward");
     const pipTimeline = document.getElementById("pip-timeline");
@@ -50,7 +53,7 @@
     let pipToolsPlaceholder = null;
     let pipTimelinePlaceholder = null;
     let pipHoverClientX = null;
-    let previousVideoControls = video.controls;
+    video.controls = false;
     let lastNonzeroVolume =
       Number.isFinite(video.volume) && video.volume > 0 ? video.volume : 1;
     let pipRequestPending = false;
@@ -98,13 +101,14 @@
         pipTimelinePlaceholder.remove();
         pipTimelinePlaceholder = null;
       }
-      video.controls = previousVideoControls;
+      video.controls = false;
       if (pipTimelineLabel) pipTimelineLabel.hidden = false;
-      if (pipMuteButton) pipMuteButton.hidden = true;
-      if (pipVolumeLabel) pipVolumeLabel.hidden = true;
+      if (pipMuteButton) pipMuteButton.hidden = false;
+      if (pipVolumeLabel) pipVolumeLabel.hidden = false;
       playerCard.classList.remove("b2-player-card-pip");
       pipWindow = null;
       updatePipButton(false);
+      syncFullscreen();
     };
     const enterPip = async () => {
       if (!alive() || pipRequestPending || !pipSupported) return;
@@ -173,7 +177,6 @@
           }
         }
         playerCard.classList.add("b2-player-card-pip");
-        previousVideoControls = video.controls;
         video.controls = false;
         if (pipTimelineLabel) pipTimelineLabel.hidden = false;
         if (pipMuteButton) pipMuteButton.hidden = false;
@@ -182,6 +185,7 @@
         updatePipTimeline();
         updatePipMuteButton();
         updatePipButton(true);
+        syncFullscreen();
         nextWindow.addEventListener("pagehide", restorePip, { once: true });
       } catch (_) {
         try {
@@ -202,9 +206,74 @@
         target.removeEventListener?.(type, handler, options),
       );
     };
+    const fullscreenSupported = Boolean(
+      playerCard &&
+      document.fullscreenEnabled !== false &&
+      typeof playerCard.requestFullscreen === "function" &&
+      typeof document.exitFullscreen === "function",
+    );
+    let fullscreenPending = false;
+    const syncFullscreen = () => {
+      if (!fullscreenButton) return;
+      const active = document.fullscreenElement === playerCard;
+      fullscreenButton.setAttribute(
+        "aria-label",
+        active ? "Exit Fullscreen" : "Enter Fullscreen",
+      );
+      fullscreenButton.title = active ? "Exit Fullscreen" : "Enter Fullscreen";
+      fullscreenButton.setAttribute("aria-pressed", String(active));
+      fullscreenButton.disabled =
+        !fullscreenSupported || Boolean(pipWindow) || fullscreenPending;
+    };
+    if (fullscreenButton) fullscreenButton.hidden = !fullscreenSupported;
+    listen(fullscreenButton, "click", async () => {
+      if (!alive() || !fullscreenSupported || pipWindow || fullscreenPending)
+        return;
+      fullscreenPending = true;
+      syncFullscreen();
+      try {
+        if (document.fullscreenElement === playerCard)
+          await document.exitFullscreen();
+        else await playerCard.requestFullscreen();
+      } catch (_) {
+        /* Fullscreen can be denied by the browser or document policy. */
+      }
+      fullscreenPending = false;
+      if (!alive()) {
+        if (document.fullscreenElement === playerCard) {
+          try {
+            await document.exitFullscreen();
+          } catch (_) {
+            /* Fullscreen can be denied by the browser or document policy. */
+          }
+        }
+        return;
+      }
+      syncFullscreen();
+    });
+    listen(document, "fullscreenchange", syncFullscreen);
+    syncFullscreen();
+    const syncPlaybackRate = () => {
+      if (speedSelect) speedSelect.value = String(video.playbackRate);
+      if (speedSelect) speedSelect.disabled = castRemoteActive;
+    };
+    listen(speedSelect, "change", () => {
+      if (!alive() || castRemoteActive) return;
+      const rate = Number(speedSelect.value);
+      if (![0.5, 0.75, 1, 1.25, 1.5, 1.75, 2].includes(rate)) {
+        syncPlaybackRate();
+        return;
+      }
+      try {
+        video.playbackRate = rate;
+      } catch (_) {
+        syncPlaybackRate();
+      }
+    });
+    listen(video, "ratechange", syncPlaybackRate);
+    syncPlaybackRate();
     listen(pipButton, "click", enterPip);
     const alive = () => !disposed;
-    let castRemoteActive = false;
     let statusFadeTimer = null;
     let statusClearTimer = null;
     const clearStatusFadeTimers = () => {
@@ -373,6 +442,7 @@
       pipMuteButton.setAttribute("title", label);
       pipMuteButton.setAttribute("aria-pressed", String(muted));
       if (pipVolume) pipVolume.disabled = castRemoteActive || muted;
+      if (speedSelect) speedSelect.disabled = castRemoteActive;
     };
     const updatePipLocalControls = () => {
       updatePipTimeline();
@@ -819,7 +889,7 @@
       attachRemoteMedia(session, session.getMediaSession?.());
     };
     const setLocalPlaybackEnabled = (enabled) => {
-      video.controls = enabled;
+      video.controls = false;
       if (!enabled) {
         localPlaySequence += 1;
         localPlayPending = false;
@@ -1474,6 +1544,10 @@
         return;
       }
       const ownerDocument = video.ownerDocument;
+      if (!castRemoteActive && !pipWindow) {
+        togglePlayback();
+        return;
+      }
       if (
         !pipWindow ||
         pipWindow.closed ||
@@ -1762,6 +1836,13 @@
       if (disposed) return;
       if (pipWindow && !pipWindow.closed) pipWindow.close();
       restorePip();
+      if (document.fullscreenElement === playerCard) {
+        try {
+          Promise.resolve(document.exitFullscreen()).catch(() => {});
+        } catch (_) {
+          /* Fullscreen can be denied by the browser or document policy. */
+        }
+      }
       flushOnExit();
       disposed = true;
       clearStatusFadeTimers();
