@@ -237,6 +237,7 @@ function createPlayer(fetcher = async () => ({ ok: true, json: async () => ({ of
     elements["pip-volume"].closest = () => volumeLabel;
     volumeLabel.appendChild(elements["pip-volume"]);
     const tools = createNode("div");
+    const controlRow = createNode("div");
     const transportControls = createNode("div");
     transportControls.className = "b2-transport-controls";
     const optionControls = createNode("div");
@@ -254,11 +255,13 @@ function createPlayer(fetcher = async () => ({ ok: true, json: async () => ({ of
     tools.appendChild(timelineLabel);
     const afterTimeline = createNode("div");
     frame.appendChild(afterTimeline);
-    tools.append(transportControls, optionControls);
-    for (const id of ["seek-back", "play-pause", "pip-mute"]) {
+    tools.appendChild(controlRow);
+    controlRow.append(transportControls, optionControls);
+    for (const id of ["seek-back", "play-pause"]) {
         if (elements[id]) transportControls.appendChild(elements[id]);
     }
-    transportControls.appendChild(volumeLabel);
+    optionControls.appendChild(volumeLabel);
+    optionControls.appendChild(elements["pip-mute"]);
     for (const id of ["seek-forward"]) {
         if (elements[id]) transportControls.appendChild(elements[id]);
     }
@@ -463,7 +466,7 @@ function createPlayer(fetcher = async () => ({ ok: true, json: async () => ({ of
         };
     }
     vm.runInNewContext(source, context);
-    return { elements, video, requests, intervals, timeouts, advanceTimeouts, navigations, nextAnchorClicks, documentListeners, windowListeners, context, makeMediaSession, videoListeners: listeners, card, frame, tools, timelineLabel, volumeLabel, transportControls, optionControls, bingeControls, main, originalParent, originalNextSibling, originalToolsNextSibling, originalTimelineNextSibling, originalVolumeNextSibling, pipWindow, stylesheet };
+    return { elements, video, requests, intervals, timeouts, advanceTimeouts, navigations, nextAnchorClicks, documentListeners, windowListeners, context, makeMediaSession, videoListeners: listeners, card, frame, tools, controlRow, timelineLabel, volumeLabel, transportControls, optionControls, bingeControls, main, originalParent, originalNextSibling, originalToolsNextSibling, originalTimelineNextSibling, originalVolumeNextSibling, pipWindow, stylesheet };
 }
 
 const ok = (body = {}) => ({ ok: true, json: async () => body });
@@ -496,6 +499,15 @@ test("Document Picture-in-Picture custom controls and stylesheet hooks exist", (
 test("main player exposes the shared timeline and hover timestamp", () => {
     assert.match(template, /<div class="b2-pip-timeline"[^>]*>/);
     assert.match(styles, /body:not\(\.b2-pip-document\) \.b2-player-tools\s*\{[^}]*position:\s*absolute;[^}]*opacity:\s*0;[^}]*pointer-events:\s*none/);
+    assert.match(styles, /body:not\(\.b2-pip-document\) \.b2-player-tools\s*\{[^}]*flex-wrap:\s*wrap;[^}]*overflow-x:\s*auto/);
+    assert.match(styles, /body:not\(\.b2-pip-document\) \.b2-player-tools\s*\{[^}]*flex-direction:\s*row/);
+    assert.match(styles, /body:not\(\.b2-pip-document\) \.b2-player-tools \.b2-transport-controls\s*\{[^}]*display:\s*flex/);
+    assert.match(styles, /body:not\(\.b2-pip-document\) \.b2-player-control-row\s*\{[^}]*flex-wrap:\s*nowrap;[^}]*overflow-x:\s*auto/);
+    assert.match(styles, /body:not\(\.b2-pip-document\) \.b2-player-tools \.b2-control-group\s*\{[^}]*flex:\s*0 0 auto;[^}]*flex-wrap:\s*nowrap/);
+    assert.match(styles, /body:not\(\.b2-pip-document\) \.b2-player-tools \.b2-option-controls\s*\{[^}]*margin-inline-start:\s*auto/);
+    assert.match(styles, /body:not\(\.b2-pip-document\) \.b2-player-tools \.b2-control-text,[\s\S]*?display:\s*none/);
+    assert.match(styles, /body:not\(\.b2-pip-document\) \.b2-player-tools \.b2-control-group > button\.btn\s*\{[^}]*min-height:\s*2rem;[^}]*font-size:\s*\.8rem/);
+    assert.match(styles, /body:not\(\.b2-pip-document\) \.b2-player-tools \.b2-speed-control select\s*\{[^}]*min-height:\s*2rem/);
     assert.match(styles, /body:not\(\.b2-pip-document\) \.b2-player-card:hover \.b2-player-tools,\s*body:not\(\.b2-pip-document\) \.b2-player-tools:has\(:focus-visible\)/);
     assert.match(styles, /@media\s*\(hover:\s*none\)\s*\{[^}]*body:not\(\.b2-pip-document\) \.b2-player-tools\s*\{[^}]*opacity:\s*1;[^}]*pointer-events:\s*auto/);
     assert.match(styles, /@media\s*\(prefers-reduced-motion:\s*reduce\)\s*\{[^}]*body:not\(\.b2-pip-document\) \.b2-player-tools\s*\{[^}]*transition:\s*none/);
@@ -508,6 +520,13 @@ test("main player exposes the shared timeline and hover timestamp", () => {
     assert.match(styles, /\.b2-player-card:fullscreen \.b2-player-tools\s*\{[^}]*padding:\s*2\.75rem \.65rem \.65rem/);
     assert.doesNotMatch(template.match(/<div class="b2-pip-timeline"[^>]*>/)[0], /hidden/);
     assert.match(template, /<div class="b2-player-tools">\s*<div class="b2-pip-timeline"/);
+    assert.match(template, /<div class="b2-player-control-row">\s*<div class="b2-control-group b2-transport-controls"/);
+    assert.match(template, /id="seek-back"[\s\S]*?id="play-pause"[\s\S]*?id="seek-forward"/);
+    assert.match(template, /<div class="b2-control-group b2-option-controls"[\s\S]*?id="pip-mute"[\s\S]*?id="cast-video"/);
+    assert.match(template, /aria-label="Back 10 Seconds"[\s\S]*?aria-label="Play Video"[\s\S]*?aria-label="Forward 10 Seconds"/);
+    assert.match(template, /<\/section>\s*<div class="b2-control-group justify-content-center my-2">[\s\S]*?id="start-over"[\s\S]*?id="binge-toggle"/);
+    assert.match(styles, /\.b2-pip-document \.b2-player-tools\s*\{[^}]*flex-direction:\s*row;[^}]*flex-wrap:\s*nowrap/);
+    assert.match(styles, /\.b2-pip-document \.b2-control-group > button\.btn\s*\{[^}]*min-height:\s*2rem;[^}]*font-size:\s*\.8rem/);
 });
 
 test("main timeline previews clamped local time without seeking", async () => {
@@ -778,7 +797,7 @@ test("Document Picture-in-Picture moves the existing player and restores it on c
     assert.equal(player.bingeControls.parentNode, player.main);
     assert.equal(player.timelineLabel.parentNode, player.tools);
     assert.equal(player.timelineLabel.nextSibling, player.originalTimelineNextSibling);
-    assert.equal(player.volumeLabel.parentNode, player.transportControls);
+    assert.equal(player.volumeLabel.parentNode, player.optionControls);
     assert.equal(player.volumeLabel.nextSibling, player.originalVolumeNextSibling);
     await tick();
     player.video.dispatch("loadedmetadata");
@@ -904,7 +923,7 @@ test("Document Picture-in-Picture moves the existing player and restores it on c
     assert.equal(player.tools.nextSibling, player.originalToolsNextSibling);
     assert.equal(player.timelineLabel.parentNode, player.tools);
     assert.equal(player.timelineLabel.nextSibling, player.originalTimelineNextSibling);
-    assert.equal(player.volumeLabel.parentNode, player.transportControls);
+    assert.equal(player.volumeLabel.parentNode, player.optionControls);
     assert.equal(player.volumeLabel.nextSibling, player.originalVolumeNextSibling);
     assert.equal(mute.hidden, false);
     assert.equal(player.volumeLabel.hidden, false);
@@ -922,7 +941,7 @@ test("Document Picture-in-Picture moves the existing player and restores it on c
     assert.equal(player.tools.nextSibling, player.originalToolsNextSibling);
     assert.equal(player.timelineLabel.parentNode, player.tools);
     assert.equal(player.timelineLabel.nextSibling, player.originalTimelineNextSibling);
-    assert.equal(player.volumeLabel.parentNode, player.transportControls);
+    assert.equal(player.volumeLabel.parentNode, player.optionControls);
     assert.equal(player.volumeLabel.nextSibling, player.originalVolumeNextSibling);
     assert.equal(player.video.controls, false);
 });
@@ -1202,7 +1221,7 @@ test("Document Picture-in-Picture restores and closes on main pagehide or dispos
         assert.equal(player.tools.nextSibling, player.originalToolsNextSibling);
         assert.equal(player.timelineLabel.parentNode, player.tools);
         assert.equal(player.timelineLabel.nextSibling, player.originalTimelineNextSibling);
-        assert.equal(player.volumeLabel.parentNode, player.transportControls);
+        assert.equal(player.volumeLabel.parentNode, player.optionControls);
         assert.equal(player.volumeLabel.nextSibling, player.originalVolumeNextSibling);
         assert.equal(player.video.controls, false);
         assert.equal(player.timelineLabel.hidden, false);
