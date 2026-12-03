@@ -57,6 +57,8 @@
       Number.isFinite(video.volume) && video.volume > 0 ? video.volume : 1;
     let pipRequestPending = false;
     let remoteProgressTimer = null;
+    let lastRemotePosition = null;
+    let castReturnPosition = null;
     const hidePipHoverTime = () => {
       pipHoverClientX = null;
       if (pipHoverTime) pipHoverTime.hidden = true;
@@ -377,6 +379,7 @@
       const estimated = castRemoteActive
         ? media?.getEstimatedTime?.()
         : video.currentTime;
+      if (castRemoteActive && media) recordRemotePosition(media, estimated);
       const sdkMedia = window.chrome?.cast?.media;
       const canRemoteSeek = Boolean(
         media &&
@@ -725,6 +728,54 @@
         ? media
         : null;
     };
+    const recordRemotePosition = (
+      media,
+      position = media?.getEstimatedTime?.(),
+    ) => {
+      if (
+        !media ||
+        !castSession ||
+        media.media?.contentId !== castSourceUrl ||
+        !Number.isFinite(position) ||
+        position < 0
+      )
+        return;
+      lastRemotePosition = {
+        session: castSession,
+        sourceUrl: castSourceUrl,
+        position,
+      };
+    };
+    const sampleRemotePosition = (session = castSession) => {
+      const media = castMediaSession;
+      if (
+        media &&
+        session === castSession &&
+        media.media?.contentId === castSourceUrl
+      )
+        recordRemotePosition(media);
+    };
+    const matchingCastReturnPosition = (session) =>
+      lastRemotePosition?.session === session &&
+      lastRemotePosition.sourceUrl === castSourceUrl
+        ? lastRemotePosition.position
+        : null;
+    const applyCastReturnPosition = (session) => {
+      const position = matchingCastReturnPosition(session);
+      if (position === null) return false;
+      castReturnPosition = {
+        session,
+        sourceUrl: castSourceUrl,
+        generation,
+        position,
+      };
+      if (!Number.isFinite(video.duration) || video.duration <= 0) return true;
+      const offset = Math.min(video.duration, position);
+      video.currentTime = offset;
+      retryOffset = offset;
+      updatePipTimeline();
+      return true;
+    };
     const remoteTextTracks = (media) =>
       (media?.media?.tracks || []).filter(
         (track) => track.type === window.chrome?.cast?.media?.TrackType?.TEXT,
@@ -847,15 +898,21 @@
       if (castSession !== session || !castRemoteActive) return;
       if (castMediaSession !== media) {
         clearCurrentMedia();
+        if (media) {
+          lastRemotePosition = null;
+          castReturnPosition = null;
+        }
         castSession = session;
         if (media?.media?.contentId === castSourceUrl) {
           castMediaSession = media;
           castMediaUpdate = (isAlive) => {
             if (castSession !== session || castMediaSession !== media) return;
             if (!isAlive) {
+              recordRemotePosition(media);
               clearCurrentMedia();
               return;
             }
+            recordRemotePosition(media);
             updateCastControls();
           };
           media.addUpdateListener?.(castMediaUpdate);
@@ -922,6 +979,8 @@
             if (errorCode != null) {
               castLoadKey = null;
               clearRemoteMedia();
+              lastRemotePosition = null;
+              castReturnPosition = null;
               castRemoteActive = false;
               setLocalPlaybackEnabled(true);
               setStatus(
@@ -943,6 +1002,8 @@
               return;
             castLoadKey = null;
             clearRemoteMedia();
+            lastRemotePosition = null;
+            castReturnPosition = null;
             castRemoteActive = false;
             setLocalPlaybackEnabled(true);
             setStatus(
@@ -954,6 +1015,8 @@
         if (castSession !== session || castLoadSequence !== operation) return;
         castLoadKey = null;
         clearRemoteMedia();
+        lastRemotePosition = null;
+        castReturnPosition = null;
         castRemoteActive = false;
         setLocalPlaybackEnabled(true);
         setStatus(
@@ -992,6 +1055,8 @@
             if (!session) return;
             if (castSession !== session) {
               clearRemoteMedia();
+              lastRemotePosition = null;
+              castReturnPosition = null;
               castLoadSequence += 1;
               castLoadKey = null;
             }
@@ -1018,7 +1083,11 @@
             const session = castContext.getCurrentSession();
             const currentMedia = session?.getMediaSession?.()?.media;
             if (session && currentMedia?.contentId === castSourceUrl) {
-              if (castSession !== session) clearRemoteMedia();
+              if (castSession !== session) {
+                clearRemoteMedia();
+                lastRemotePosition = null;
+                castReturnPosition = null;
+              }
               castSession = session;
               castRemoteActive = true;
               castLoadKey = castSourceUrl;
@@ -1040,6 +1109,8 @@
             } else {
               castLoadSequence += 1;
               clearRemoteMedia();
+              lastRemotePosition = null;
+              castReturnPosition = null;
               castSession = null;
               castRemoteActive = false;
               castLoadKey = null;
@@ -1050,11 +1121,15 @@
           }
           if (event.sessionState === sessionStates.SESSION_ENDED) {
             if (!castSession) return;
+            const endedSession = castSession;
+            sampleRemotePosition(endedSession);
             castLoadSequence += 1;
             clearRemoteMedia();
             castSession = null;
             castRemoteActive = false;
             castLoadKey = null;
+            applyCastReturnPosition(endedSession);
+            lastRemotePosition = null;
             setLocalPlaybackEnabled(true);
             setStatus("Casting ended. Press play to continue here.");
             updateWirelessButton();
@@ -1187,6 +1262,10 @@
           captionsReady = false;
           updateCaptionsButton();
           clearCurrentMedia();
+          if (castSourceUrl !== result.source_url) {
+            lastRemotePosition = null;
+            castReturnPosition = null;
+          }
           castSourceUrl = result.source_url;
           castSubtitleUrls = result.subtitle_urls;
           video
@@ -1345,10 +1424,23 @@
           suspended
         )
           return;
-        const offset = validOffset(result && result.offset);
-        if (offset !== null && offset < video.duration && offset > 0)
+        const hasReturnedPosition =
+          castReturnPosition?.generation === expectedGeneration &&
+          castReturnPosition.sourceUrl === castSourceUrl;
+        if (hasReturnedPosition) {
+          const offset =
+            Number.isFinite(video.duration) && video.duration > 0
+              ? Math.min(video.duration, castReturnPosition.position)
+              : castReturnPosition.position;
           video.currentTime = offset;
-        retryOffset = offset !== null && offset < video.duration ? offset : 0;
+          retryOffset = offset;
+          castReturnPosition = null;
+        } else {
+          const offset = validOffset(result && result.offset);
+          if (offset !== null && offset < video.duration && offset > 0)
+            video.currentTime = offset;
+          retryOffset = offset !== null && offset < video.duration ? offset : 0;
+        }
         resumeReady = true;
         updateCastControls();
         loadCastMedia();
@@ -1379,7 +1471,12 @@
       setLoading(false);
       restoreCaptions();
       if (suspended || resumeReady || loadGeneration === generation) return;
-      const offset = retryPending ? retryOffset : null;
+      const offset = retryPending
+        ? retryOffset
+        : castReturnPosition?.generation === generation &&
+            castReturnPosition.sourceUrl === castSourceUrl
+          ? castReturnPosition.position
+          : null;
       retryPending = false;
       loadResume(generation, offset);
     });

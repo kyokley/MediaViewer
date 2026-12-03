@@ -723,6 +723,197 @@ test("Chromecast timeline uses matching remote time, seeks remotely, and refresh
     assert.equal(player.intervals.size, 0);
 });
 
+test("Cast return restores the latest valid position from the matching receiver", async () => {
+    const player = createPlayer(async () => media(), {
+        testMediaFetch: true, estimatedTime: 63, remotePlayerState: "PAUSED",
+    });
+    await tick();
+    player.video.dispatch("loadedmetadata");
+    player.video.currentTime = 12;
+    const cast = player.context.window.cast;
+    cast.context.sessionListener({ sessionState: "SESSION_STARTED" });
+    await tick();
+    const remote = cast.session.getMediaSession();
+    cast.context.sessionListener({ sessionState: "SESSION_ENDED" });
+    assert.equal(player.video.currentTime, 63, "receiver position replaces unrelated local position");
+    assert.equal(player.video.paused, true, "return does not autoplay local playback");
+    assert.equal(player.elements["pip-timeline"].value, "63", "local timeline reflects returned position");
+    player.context.window.MediaViewerPlayer.dispose();
+
+    const resumed = createPlayer(async () => media(), {
+        testMediaFetch: true, currentCastMedia: "https://bucket.example/video.mp4",
+        estimatedTime: 38,
+    });
+    await tick();
+    resumed.video.dispatch("loadedmetadata");
+    resumed.context.window.cast.context.sessionListener({ sessionState: "SESSION_RESUMED" });
+    const resumedRemote = resumed.context.window.cast.session.getMediaSession();
+    resumedRemote.getEstimatedTime = () => 54;
+    const remoteUpdate = resumedRemote.updateListener;
+    remoteUpdate?.(false);
+    resumedRemote.getEstimatedTime = () => Number.NaN;
+    remoteUpdate?.(true);
+    resumed.context.window.cast.context.sessionListener({ sessionState: "SESSION_ENDED" });
+    assert.equal(resumed.video.currentTime, 54, "cached valid progress survives invalid teardown time");
+    resumedRemote.getEstimatedTime = () => 88;
+    remoteUpdate?.(true);
+    assert.equal(resumed.video.currentTime, 54, "stale remote callback cannot overwrite local return position");
+    resumed.context.window.MediaViewerPlayer.dispose();
+});
+
+test("Cast return accepts zero, clamps duration, and rejects unrelated or invalid positions", async () => {
+    for (const [estimatedTime, expected] of [[0, 0], [150, 100]]) {
+        const player = createPlayer(async () => media(), {
+            testMediaFetch: true, estimatedTime, mediaDuration: 100,
+        });
+        await tick();
+        player.video.dispatch("loadedmetadata");
+        const cast = player.context.window.cast;
+        cast.context.sessionListener({ sessionState: "SESSION_STARTED" });
+        await tick();
+        cast.context.sessionListener({ sessionState: "SESSION_ENDED" });
+        assert.equal(player.video.currentTime, expected);
+        player.context.window.MediaViewerPlayer.dispose();
+    }
+
+    for (const estimatedTime of [Number.NaN, Number.POSITIVE_INFINITY, -1]) {
+        const player = createPlayer(async () => media(), { testMediaFetch: true, estimatedTime });
+        await tick();
+        player.video.dispatch("loadedmetadata");
+        player.video.currentTime = 12;
+        const cast = player.context.window.cast;
+        cast.context.sessionListener({ sessionState: "SESSION_STARTED" });
+        await tick();
+        cast.context.sessionListener({ sessionState: "SESSION_ENDED" });
+        assert.equal(player.video.currentTime, 12, `invalid remote time ${estimatedTime} is rejected`);
+        player.context.window.MediaViewerPlayer.dispose();
+    }
+
+    const wrongMedia = createPlayer(async () => media(), {
+        testMediaFetch: true, currentCastMedia: "https://other.example/media.mp4",
+    });
+    await tick();
+    wrongMedia.video.dispatch("loadedmetadata");
+    wrongMedia.video.currentTime = 12;
+    wrongMedia.context.window.cast.context.sessionListener({ sessionState: "SESSION_RESUMED" });
+    wrongMedia.context.window.cast.context.sessionListener({ sessionState: "SESSION_ENDED" });
+    assert.equal(wrongMedia.video.currentTime, 12, "mismatched media cannot change local position");
+    wrongMedia.context.window.MediaViewerPlayer.dispose();
+
+    const failedLoad = createPlayer(async () => media(), {
+        testMediaFetch: true, castLoadFailure: true, estimatedTime: 73,
+    });
+    await tick();
+    failedLoad.video.dispatch("loadedmetadata");
+    failedLoad.video.currentTime = 12;
+    const failedCast = failedLoad.context.window.cast;
+    failedCast.context.sessionListener({ sessionState: "SESSION_STARTED" });
+    await tick();
+    failedCast.context.sessionListener({ sessionState: "SESSION_ENDED" });
+    assert.equal(failedLoad.video.currentTime, 12, "failed cast load cannot hand off remote time");
+    failedLoad.context.window.MediaViewerPlayer.dispose();
+});
+
+test("Cast return waits for metadata and outranks the saved-position request", async () => {
+    for (const [estimatedTime, expected] of [[41, 41], [150, 100], [0, 0]]) {
+        const player = createPlayer(async () => media(), {
+            testMediaFetch: true, currentCastMedia: "https://bucket.example/video.mp4",
+            estimatedTime,
+        });
+        await tick();
+        player.video.duration = Number.NaN;
+        player.video.currentTime = 9;
+        const cast = player.context.window.cast;
+        cast.context.sessionListener({ sessionState: "SESSION_RESUMED" });
+        cast.context.sessionListener({ sessionState: "SESSION_ENDED" });
+        player.video.duration = 100;
+        player.video.dispatch("loadedmetadata");
+        await tick();
+        assert.equal(player.video.currentTime, expected);
+        assert.equal(player.requests.filter(({ url, options }) => url === "/progress" && options.method === "GET").length, 0);
+        player.context.window.MediaViewerPlayer.dispose();
+    }
+});
+
+test("Cast return overrides an already-pending saved-position GET", async () => {
+    const savedPosition = deferred();
+    const player = createPlayer((url, options) => {
+        if (url === "/media") return Promise.resolve(media());
+        if (url === "/progress" && options.method === "GET") return savedPosition.promise;
+        return Promise.resolve(ok());
+    }, {
+        testMediaFetch: true, currentCastMedia: "https://bucket.example/video.mp4",
+    });
+    await tick();
+    player.video.dispatch("loadedmetadata");
+    await tick();
+    const cast = player.context.window.cast;
+    cast.context.sessionListener({ sessionState: "SESSION_RESUMED" });
+    const remote = cast.session.getMediaSession();
+    remote.getEstimatedTime = () => 44;
+    remote.updateListener?.(true);
+    cast.context.sessionListener({ sessionState: "SESSION_ENDED" });
+    savedPosition.resolve(ok({ offset: 3 }));
+    await tick();
+    assert.equal(player.video.currentTime, 44);
+    assert.equal(player.elements["pip-timeline"].value, "44");
+    assert.equal(player.video.paused, true);
+    player.context.window.MediaViewerPlayer.dispose();
+});
+
+test("Cast return retains valid cache through null media and rejects replacement or failed-load samples", async () => {
+    const teardown = createPlayer(async () => media(), {
+        testMediaFetch: true, currentCastMedia: "https://bucket.example/video.mp4",
+        estimatedTime: 29,
+    });
+    await tick();
+    teardown.video.dispatch("loadedmetadata");
+    teardown.video.currentTime = 8;
+    const teardownCast = teardown.context.window.cast;
+    teardownCast.context.sessionListener({ sessionState: "SESSION_RESUMED" });
+    const teardownRemote = teardownCast.session.getMediaSession();
+    teardownRemote.updateListener?.(false);
+    teardownCast.session.emitMediaSession(null);
+    teardownCast.context.sessionListener({ sessionState: "SESSION_ENDED" });
+    assert.equal(teardown.video.currentTime, 29, "null MEDIA_SESSION retains last valid position");
+    teardown.context.window.MediaViewerPlayer.dispose();
+
+    const replaced = createPlayer(async () => media(), {
+        testMediaFetch: true, currentCastMedia: "https://bucket.example/video.mp4",
+        estimatedTime: 29,
+    });
+    await tick();
+    replaced.video.dispatch("loadedmetadata");
+    replaced.video.currentTime = 8;
+    const replacedCast = replaced.context.window.cast;
+    replacedCast.context.sessionListener({ sessionState: "SESSION_RESUMED" });
+    replacedCast.session.getMediaSession().updateListener?.(true);
+    replacedCast.session.emitMediaSession(replaced.makeMediaSession("https://other.example/media.mp4"));
+    replacedCast.context.sessionListener({ sessionState: "SESSION_ENDED" });
+    assert.equal(replaced.video.currentTime, 8, "replacement with different media invalidates old sample");
+    replaced.context.window.MediaViewerPlayer.dispose();
+
+    const pendingLoad = deferred();
+    const failed = createPlayer(async () => media(), {
+        testMediaFetch: true, castLoadDeferred: pendingLoad, estimatedTime: 73,
+    });
+    await tick();
+    failed.video.dispatch("loadedmetadata");
+    await tick();
+    failed.video.currentTime = 8;
+    const failedCast = failed.context.window.cast;
+    failedCast.context.sessionListener({ sessionState: "SESSION_STARTED" });
+    await tick();
+    const earlyMedia = failed.makeMediaSession("https://bucket.example/video.mp4");
+    failedCast.session.emitMediaSession(earlyMedia);
+    earlyMedia.updateListener?.(true);
+    pendingLoad.reject(new Error("load failed"));
+    await tick();
+    failedCast.context.sessionListener({ sessionState: "SESSION_ENDED" });
+    assert.equal(failed.video.currentTime, 8, "failed load cannot hand off early receiver sample");
+    failed.context.window.MediaViewerPlayer.dispose();
+});
+
 test("Chromecast timeline stays unavailable for unsupported or mismatched remote media", async () => {
     const player = createPlayer(async () => media(), {
         testMediaFetch: true, seekUnsupported: true, mediaDuration: 200, estimatedTime: 20,
