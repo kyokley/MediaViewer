@@ -224,6 +224,11 @@ body.b2-pip-document {
     display: inline-block;
 }
 
+body:not(.b2-pip-document) #pip-mute[aria-pressed="false"] .b2-volume-on,
+body:not(.b2-pip-document) #pip-mute[aria-pressed="true"] .b2-volume-off {
+    display: inline-block;
+}
+
 #picture-in-picture[aria-pressed="false"] .b2-pip-enter {
     display: inline-block;
 }
@@ -365,6 +370,61 @@ body:not(.b2-pip-document) .b2-video-frame .b2-pip-timeline[hidden] { display: n
     border-top: 1px solid var(--bs-border-color);
 }
 
+.b2-player-card:fullscreen {
+    width: 100vw;
+    height: 100vh;
+    border: 0;
+    border-radius: 0;
+    background: #080a0d;
+    display: grid;
+    grid-template-rows: minmax(0, 1fr) auto;
+}
+
+.b2-player-card:fullscreen .b2-video-frame {
+    height: 100%;
+    min-height: 0;
+    aspect-ratio: auto;
+}
+
+.b2-player-card:fullscreen .b2-video-frame video { object-fit: contain; }
+.b2-player-card:fullscreen .b2-video-frame { margin-bottom: 0; }
+.b2-player-card:fullscreen .b2-video-frame .b2-pip-timeline {
+    inset: auto 1rem .75rem;
+}
+
+.b2-player-card:fullscreen .b2-video-frame video::-webkit-media-text-track-container {
+    transform: translateY(-2.5rem);
+}
+
+.b2-player-card:fullscreen .b2-player-tools {
+    max-width: 100%;
+    max-height: 30vh;
+    overflow: auto;
+    padding: .65rem;
+}
+
+.b2-speed-control {
+    display: inline-flex;
+    align-items: center;
+    gap: .4rem;
+    color: var(--bs-secondary-color);
+    font-size: .85rem;
+}
+
+.b2-speed-control select {
+    min-height: 2.5rem;
+    max-width: 6.5rem;
+    padding: .35rem .5rem;
+    border: 1px solid var(--bs-border-color);
+    border-radius: .4rem;
+    background: var(--bs-body-bg);
+    color: var(--bs-body-color);
+}
+
+.b2-pip-volume input { width: 5.5rem; accent-color: var(--bs-primary); }
+.b2-pip-document .b2-speed-control,
+.b2-pip-document #player-fullscreen { display: none; }
+
 .b2-control-group {
     display: flex;
     flex-wrap: wrap;
@@ -463,6 +523,7 @@ body:not(.b2-pip-document) .b2-video-frame .b2-pip-timeline[hidden] { display: n
         justify-self: center;
     }
     .b2-option-controls { padding-top: .75rem; border-top: 1px solid var(--bs-border-color); }
+    .b2-player-card:fullscreen .b2-player-tools { gap: .5rem; }
 }
 
 @media (prefers-reduced-motion: no-preference) {
