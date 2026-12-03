@@ -35,7 +35,6 @@
     const playerFrame = video.parentNode;
     const pipButton = document.getElementById("picture-in-picture");
     const fullscreenButton = document.getElementById("player-fullscreen");
-    const speedSelect = document.getElementById("playback-speed");
     const seekBackButton = document.getElementById("seek-back");
     const seekForwardButton = document.getElementById("seek-forward");
     const pipTimeline = document.getElementById("pip-timeline");
@@ -253,25 +252,6 @@
     });
     listen(document, "fullscreenchange", syncFullscreen);
     syncFullscreen();
-    const syncPlaybackRate = () => {
-      if (speedSelect) speedSelect.value = String(video.playbackRate);
-      if (speedSelect) speedSelect.disabled = castRemoteActive;
-    };
-    listen(speedSelect, "change", () => {
-      if (!alive() || castRemoteActive) return;
-      const rate = Number(speedSelect.value);
-      if (![0.5, 0.75, 1, 1.25, 1.5, 1.75, 2].includes(rate)) {
-        syncPlaybackRate();
-        return;
-      }
-      try {
-        video.playbackRate = rate;
-      } catch (_) {
-        syncPlaybackRate();
-      }
-    });
-    listen(video, "ratechange", syncPlaybackRate);
-    syncPlaybackRate();
     listen(pipButton, "click", enterPip);
     const alive = () => !disposed;
     let statusFadeTimer = null;
@@ -442,7 +422,6 @@
       pipMuteButton.setAttribute("title", label);
       pipMuteButton.setAttribute("aria-pressed", String(muted));
       if (pipVolume) pipVolume.disabled = castRemoteActive || muted;
-      if (speedSelect) speedSelect.disabled = castRemoteActive;
     };
     const updatePipLocalControls = () => {
       updatePipTimeline();
