@@ -69,7 +69,7 @@ function createNode(tagName = "div") {
 }
 
 function createPlayer(fetcher = async () => ({ ok: true, json: async () => ({ offset: null }) }), configPatch = {}, sharedRuntime = null) {
-    const ids = ["player-status", "play-pause", "seek-back", "seek-forward", "start-over", "binge-toggle", "cast-video", "cast-captions-toggle", "picture-in-picture", "pip-timeline", "pip-mute", "pip-volume"];
+    const ids = ["player-status", "play-pause", "seek-back", "seek-forward", "start-over", "binge-toggle", "cast-video", "cast-captions-toggle", "picture-in-picture", "pip-timeline", "pip-current-time", "pip-duration", "pip-hover-time", "pip-mute", "pip-volume"];
     const elements = Object.fromEntries(ids.map((id) => [id, {
         id, textContent: id === "cast-captions-toggle" ? "Captions: Off" : id === "play-pause" ? "Play" : id === "pip-mute" ? "Mute" : "", attributes: id === "player-status" ? { "data-loading": "true" } : id === "cast-captions-toggle" ? { "aria-pressed": "false" } : id === "play-pause" ? { "aria-label": "Play video" } : id === "cast-video" ? { "aria-label": "Choose playback device", title: "Choose playback device" } : {}, listeners: {}, hidden: id === "pip-mute", disabled: ["cast-captions-toggle", "play-pause", "cast-video"].includes(id), style: {}, value: id === "pip-volume" ? "1" : "0", max: id === "pip-volume" ? "1" : "0",
         classes: new Set(),
@@ -221,7 +221,7 @@ function createPlayer(fetcher = async () => ({ ok: true, json: async () => ({ of
     card.className = "b2-player-card";
     const frame = createNode("div");
     const timelineLabel = createNode("label");
-    timelineLabel.hidden = true;
+    timelineLabel.hidden = false;
     timelineLabel.className = "b2-pip-timeline";
     elements["pip-timeline"].closest = () => timelineLabel;
     timelineLabel.appendChild(elements["pip-timeline"]);
@@ -260,6 +260,15 @@ function createPlayer(fetcher = async () => ({ ok: true, json: async () => ({ of
     const afterTools = createNode("div");
     card.appendChild(afterTools);
     const documentNode = createNode("document");
+    documentNode.defaultView = {
+        CSS: { supports: () => false },
+        getComputedStyle: () => ({ borderLeftWidth: "0px", borderRightWidth: "0px", paddingLeft: "0px", paddingRight: "0px", width: "16px" }),
+    };
+    timelineLabel.ownerDocument = documentNode;
+    timelineLabel.getBoundingClientRect = () => ({ left: 100, width: 400 });
+    elements["pip-timeline"].ownerDocument = documentNode;
+    elements["pip-timeline"].getBoundingClientRect = () => ({ left: 110, right: 490, width: 380 });
+    elements["pip-hover-time"].getBoundingClientRect = () => ({ width: 40 });
     const body = createNode("body");
     const head = createNode("head");
     const documentElement = createNode("html");
@@ -449,6 +458,93 @@ test("Document Picture-in-Picture custom controls and stylesheet hooks exist", (
     assert.match(template, /id="pip-volume"[^>]*type="range"/);
 });
 
+test("main player exposes the shared timeline and hover timestamp", () => {
+    assert.match(template, /<div class="b2-pip-timeline"[^>]*>/);
+    assert.match(styles, /\.b2-video-frame \.b2-pip-timeline/);
+    assert.doesNotMatch(template.match(/<div class="b2-pip-timeline"[^>]*>/)[0], /hidden/);
+});
+
+test("main timeline previews clamped local time without seeking", async () => {
+    const player = createPlayer(async () => media(), { testMediaFetch: true });
+    await tick();
+    player.video.dispatch("loadedmetadata");
+    const timeline = player.elements["pip-timeline"];
+    player.video.currentTime = 12;
+    timeline.dispatch("pointermove", { clientX: 300, pointerType: "mouse" });
+    assert.equal(player.elements["pip-hover-time"].textContent, "0:50");
+    assert.equal(player.video.currentTime, 12);
+    timeline.dispatch("pointermove", { clientX: 0, pointerType: "mouse" });
+    assert.equal(player.elements["pip-hover-time"].textContent, "0:00");
+    timeline.dispatch("pointermove", { clientX: 1000, pointerType: "mouse" });
+    assert.equal(player.elements["pip-hover-time"].textContent, "1:40");
+    player.video.duration = 3661;
+    timeline.dispatch("pointermove", { clientX: 300, pointerType: "mouse" });
+    assert.equal(player.elements["pip-hover-time"].textContent, "30:30");
+    player.video.duration = 7200;
+    timeline.dispatch("pointermove", { clientX: 300, pointerType: "mouse" });
+    assert.equal(player.elements["pip-hover-time"].textContent, "1:00:00");
+    timeline.dispatch("pointermove", { clientX: 300, pointerType: "touch" });
+    assert.equal(player.elements["pip-hover-time"].hidden, true);
+    timeline.dispatch("pointermove", { clientX: 300, pointerType: "mouse" });
+    timeline.dispatch("pointerleave");
+    assert.equal(player.elements["pip-hover-time"].hidden, true);
+});
+
+test("Chromecast timeline uses matching remote time, seeks remotely, and refreshes cleanly", async () => {
+    const player = createPlayer(async () => media(), {
+        testMediaFetch: true, mediaDuration: 7200, estimatedTime: 120, remotePlayerState: "PAUSED", seekPending: true,
+    });
+    await tick();
+    player.video.duration = Number.NaN;
+    player.video.dispatch("loadedmetadata");
+    const cast = player.context.window.cast;
+    cast.context.sessionListener({ sessionState: "SESSION_STARTED" });
+    await tick();
+    const remote = cast.session.getMediaSession();
+    const timeline = player.elements["pip-timeline"];
+    assert.equal(timeline.disabled, false);
+    assert.equal(timeline.max, "7200");
+    assert.equal(timeline.value, "120");
+    timeline.value = "600";
+    timeline.dispatch("input");
+    assert.equal(remote.seekCalls[0].currentTime, 600);
+    assert.equal(remote.seekCalls[0].resumeState, "PLAYBACK_PAUSE");
+    assert.equal(timeline.disabled, true, "pending remote seeks disable the timeline");
+    remote.seekSuccess();
+    assert.equal(timeline.disabled, false);
+    remote.playerState = "PLAYING";
+    remote.getEstimatedTime = () => 240;
+    remote.updateListener(true);
+    const refresh = [...player.intervals.values()].find(Boolean);
+    assert.equal(typeof refresh, "function");
+    remote.getEstimatedTime = () => 300;
+    refresh();
+    assert.equal(timeline.value, "300");
+    cast.context.sessionListener({ sessionState: "SESSION_ENDED" });
+    assert.equal(player.intervals.size, 0);
+    player.context.window.MediaViewerPlayer.dispose();
+    assert.equal(player.intervals.size, 0);
+});
+
+test("Chromecast timeline stays unavailable for unsupported or mismatched remote media", async () => {
+    const player = createPlayer(async () => media(), {
+        testMediaFetch: true, seekUnsupported: true, mediaDuration: 200, estimatedTime: 20,
+    });
+    await tick();
+    player.video.dispatch("loadedmetadata");
+    const cast = player.context.window.cast;
+    cast.context.sessionListener({ sessionState: "SESSION_STARTED" });
+    await tick();
+    assert.equal(player.elements["pip-timeline"].disabled, true);
+    player.elements["pip-timeline"].dispatch("pointermove", { clientX: 300, pointerType: "mouse" });
+    assert.equal(player.elements["pip-hover-time"].textContent, "1:40", "preview remains available without remote seek support");
+    const session = cast.session;
+    session.emitMediaSession(player.makeMediaSession("https://other.example/media.mp4"));
+    assert.equal(player.elements["pip-timeline"].disabled, true);
+    assert.equal(player.elements["pip-timeline"].value, "0");
+    player.context.window.MediaViewerPlayer.dispose();
+});
+
 test("Document Picture-in-Picture lifts native captions whenever overlay controls are visible", () => {
     assert.match(styles, /\.b2-pip-document:hover video::-webkit-media-text-track-container,\s*\.b2-pip-document:has\(\.b2-player-tools :focus-visible\) video::-webkit-media-text-track-container\s*\{[^}]*transform:\s*translateY\(-6\.25rem\)/);
     assert.match(styles, /@media\s*\(hover:\s*none\)\s*\{[^}]*\}[^}]*\.b2-pip-document video::-webkit-media-text-track-container\s*\{[^}]*transform:\s*translateY\(-6\.25rem\)/);
@@ -471,7 +567,7 @@ test("Document Picture-in-Picture moves the existing player and restores it on c
     const mute = player.elements["pip-mute"];
     const volume = player.elements["pip-volume"];
     assert.equal(player.video.controls, true, "native controls remain enabled on the page");
-    assert.equal(player.timelineLabel.hidden, true);
+    assert.equal(player.timelineLabel.hidden, false);
     assert.equal(mute.hidden, true);
     assert.equal(player.volumeLabel.hidden, true);
     assert.equal(player.tools.parentNode, player.card);
@@ -597,7 +693,7 @@ test("Document Picture-in-Picture moves the existing player and restores it on c
     assert.equal(player.elements["cast-captions-toggle"], captions, "restoration keeps the same captions button");
     assert.equal(playPause.parentNode, player.transportControls);
     assert.equal(captions.attributes["aria-pressed"], "true");
-    assert.equal(player.timelineLabel.hidden, true);
+    assert.equal(player.timelineLabel.hidden, false);
     assert.equal(player.tools.nextSibling, player.originalToolsNextSibling);
     assert.equal(player.timelineLabel.parentNode, player.frame);
     assert.equal(player.timelineLabel.nextSibling, player.originalTimelineNextSibling);
@@ -880,7 +976,7 @@ test("Document Picture-in-Picture is hidden without API and tolerates rejection 
     assert.equal(partial.video.controls, true);
     assert.equal(partial.tools.parentNode, partial.card);
     assert.equal(partial.timelineLabel.parentNode, partial.frame);
-    assert.equal(partial.timelineLabel.hidden, true);
+    assert.equal(partial.timelineLabel.hidden, false);
     assert.equal(partial.volumeLabel.hidden, true);
     assert.equal(partial.elements["pip-mute"].hidden, true);
 });
@@ -908,7 +1004,7 @@ test("Document Picture-in-Picture restores and closes on main pagehide or dispos
         assert.equal(player.volumeLabel.parentNode, player.transportControls);
         assert.equal(player.volumeLabel.nextSibling, player.originalVolumeNextSibling);
         assert.equal(player.video.controls, true);
-        assert.equal(player.timelineLabel.hidden, true);
+        assert.equal(player.timelineLabel.hidden, false);
         assert.equal(player.volumeLabel.hidden, true);
         assert.equal(player.elements["pip-mute"].hidden, true);
         if (ending === "dispose") {
@@ -952,17 +1048,21 @@ test("Document Picture-in-Picture local controls do not change hidden playback d
     const localVolume = player.video.volume = 0.65;
     const localMuted = player.video.muted = false;
     const timeline = player.elements["pip-timeline"];
-    assert.equal(timeline.disabled, true);
+    assert.equal(timeline.disabled, false, "timeline remains available for supported receiver seeking");
     assert.equal(player.elements["pip-mute"].disabled, true);
     assert.equal(player.elements["pip-volume"].disabled, true);
     timeline.value = "48";
     timeline.dispatch("input");
+    const remote = cast.session.getMediaSession();
+    assert.equal(remote.seekCalls[0].currentTime, 48, "timeline seeks the receiver");
     player.elements["pip-mute"].click();
     player.elements["pip-volume"].value = "0.2";
     player.elements["pip-volume"].dispatch("input");
     assert.equal(player.video.currentTime, localTime, "PiP timeline cannot seek the local video while casting");
     assert.equal(player.video.volume, localVolume, "PiP volume cannot change local audio while casting");
     assert.equal(player.video.muted, localMuted, "PiP mute cannot change local audio while casting");
+    player.context.window.MediaViewerPlayer.dispose();
+    assert.equal(player.intervals.size, 0, "PiP disposal clears remote progress refresh");
 });
 
 test("playback button sits between seek controls and keeps its state icon", async () => {

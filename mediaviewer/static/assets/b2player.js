@@ -54,6 +54,7 @@
     let lastNonzeroVolume =
       Number.isFinite(video.volume) && video.volume > 0 ? video.volume : 1;
     let pipRequestPending = false;
+    let remoteProgressTimer = null;
     const hidePipHoverTime = () => {
       pipHoverClientX = null;
       if (pipHoverTime) pipHoverTime.hidden = true;
@@ -98,7 +99,7 @@
         pipTimelinePlaceholder = null;
       }
       video.controls = previousVideoControls;
-      if (pipTimelineLabel) pipTimelineLabel.hidden = true;
+      if (pipTimelineLabel) pipTimelineLabel.hidden = false;
       if (pipMuteButton) pipMuteButton.hidden = true;
       if (pipVolumeLabel) pipVolumeLabel.hidden = true;
       playerCard.classList.remove("b2-player-card-pip");
@@ -261,14 +262,16 @@
         : `${minutes}:${String(remainingSeconds).padStart(2, "0")}`;
     };
     const updatePipHoverTime = (clientX = pipHoverClientX) => {
-      const duration = video.duration;
+      const media = castRemoteActive ? getRemoteMedia() : null;
+      const duration = castRemoteActive
+        ? media?.media?.duration
+        : video.duration;
       if (
         !pipHoverTime ||
         !pipTimeline ||
         clientX === null ||
         !Number.isFinite(duration) ||
-        duration <= 0 ||
-        !pipTimeline.ownerDocument.body.classList.contains("b2-pip-document")
+        duration <= 0
       ) {
         hidePipHoverTime();
         return;
@@ -317,16 +320,31 @@
     };
     const updatePipTimeline = () => {
       if (!pipTimeline) return;
-      const duration = video.duration;
+      const media = castRemoteActive ? getRemoteMedia() : null;
+      const duration = castRemoteActive
+        ? media?.media?.duration
+        : video.duration;
       const usableDuration = Number.isFinite(duration) && duration > 0;
-      pipTimeline.disabled = castRemoteActive || !usableDuration;
+      const estimated = castRemoteActive
+        ? media?.getEstimatedTime?.()
+        : video.currentTime;
+      const sdkMedia = window.chrome?.cast?.media;
+      const canRemoteSeek = Boolean(
+        media &&
+        Number.isFinite(estimated) &&
+        sdkMedia?.MediaCommand?.SEEK &&
+        media.supportsCommand?.(sdkMedia.MediaCommand.SEEK) &&
+        !seekPending,
+      );
+      pipTimeline.disabled = castRemoteActive
+        ? !usableDuration || !canRemoteSeek
+        : !usableDuration;
       pipTimeline.max = usableDuration ? String(duration) : "0";
-      const currentTime = Number.isFinite(video.currentTime)
+      const playbackTime = estimated;
+      const currentTime = Number.isFinite(playbackTime)
         ? Math.max(
             0,
-            usableDuration
-              ? Math.min(duration, video.currentTime)
-              : video.currentTime,
+            usableDuration ? Math.min(duration, playbackTime) : playbackTime,
           )
         : 0;
       pipTimeline.value = usableDuration ? String(currentTime) : "0";
@@ -361,16 +379,23 @@
       updatePipMuteButton();
     };
     listen(pipTimeline, "input", () => {
-      const duration = video.duration;
+      const media = castRemoteActive ? getRemoteMedia() : null;
+      const duration = castRemoteActive
+        ? media?.media?.duration
+        : video.duration;
       const requestedTime = Number(pipTimeline.value);
       if (
         alive() &&
-        !castRemoteActive &&
         Number.isFinite(duration) &&
         duration > 0 &&
         Number.isFinite(requestedTime)
-      )
-        video.currentTime = Math.min(duration, Math.max(0, requestedTime));
+      ) {
+        if (castRemoteActive) {
+          const estimated = media?.getEstimatedTime?.();
+          if (Number.isFinite(estimated)) seekRemote(requestedTime - estimated);
+        } else
+          video.currentTime = Math.min(duration, Math.max(0, requestedTime));
+      }
       updatePipTimeline();
     });
     listen(pipTimeline, "pointermove", (event) => {
@@ -708,9 +733,28 @@
       updateCaptionsButtonLabel(enabled);
       castCaptionsButton.setAttribute("aria-pressed", String(enabled));
     };
+    const syncRemoteProgressTimer = (media) => {
+      const isPlaying =
+        media?.playerState === window.chrome?.cast?.media?.PlayerState?.PLAYING;
+      if (!castRemoteActive || !media || !isPlaying) {
+        if (remoteProgressTimer !== null) clearInterval(remoteProgressTimer);
+        remoteProgressTimer = null;
+        return;
+      }
+      if (remoteProgressTimer === null)
+        remoteProgressTimer = setInterval(() => {
+          if (!alive() || getRemoteMedia() !== media) {
+            clearInterval(remoteProgressTimer);
+            remoteProgressTimer = null;
+            return;
+          }
+          updatePipTimeline();
+        }, 500);
+    };
     const updateCastControls = () => {
       updatePipLocalControls();
       const media = getRemoteMedia();
+      syncRemoteProgressTimer(media);
       const sdkMedia = window.chrome?.cast?.media;
       if (!castRemoteActive) {
         updatePlaybackButton();
@@ -730,6 +774,8 @@
       updateCaptionsButton();
     };
     const clearCurrentMedia = () => {
+      if (remoteProgressTimer !== null) clearInterval(remoteProgressTimer);
+      remoteProgressTimer = null;
       if (castMediaSession && castMediaUpdate)
         castMediaSession.removeUpdateListener?.(castMediaUpdate);
       castMediaSession = null;
