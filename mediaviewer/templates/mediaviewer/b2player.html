@@ -58,90 +58,95 @@
                           hidden></span>
                 </div>
                 <div class="b2-player-control-row">
-                <div class="b2-control-group b2-transport-controls"
-                     role="group"
-                     aria-label="Playback controls">
-                    <button class="btn btn-outline-secondary"
-                            id="seek-back"
-                            type="button"
-                            aria-label="Back 10 Seconds"
-                            title="Back 10 Seconds"><span class="b2-control-label"><i class="bi-skip-backward-fill" aria-hidden="true"></i> <span class="b2-control-text">10 Sec</span></span></button>
-                    <button class="btn btn-primary"
-                            id="play-pause"
-                            type="button"
-                            aria-label="Play Video"
-                            title="Play Video"
-                            aria-pressed="false"
-                            disabled><span class="b2-control-label"><i class="bi-play-fill" aria-hidden="true"></i> <span class="b2-control-text">Play</span></span><span class="b2-control-size" aria-hidden="true"><i class="bi-play-fill"></i> Play</span><span class="b2-control-size" aria-hidden="true"><i class="bi-pause-fill"></i> Pause</span></button>
-                    <button class="btn btn-outline-secondary"
-                            id="seek-forward"
-                            type="button"
-                            aria-label="Forward 10 Seconds"
-                            title="Forward 10 Seconds"><span class="b2-control-label"><span class="b2-control-text">10 Sec</span> <i class="bi-skip-forward-fill" aria-hidden="true"></i></span></button>
-                </div>
-                <div class="b2-control-group b2-option-controls"
-                     role="group"
-                     aria-label="Playback options">
-                    <button class="btn btn-outline-secondary"
-                            id="pip-mute"
-                            type="button"
-                            aria-label="Mute Video"
-                            title="Mute Video"
-                            aria-pressed="false"><span class="b2-control-label"><i class="bi-volume-up-fill b2-volume-on" aria-hidden="true"></i><i class="bi-volume-mute-fill b2-volume-off" aria-hidden="true"></i><span class="b2-control-text">Mute</span></span></button>
-                    <label class="b2-pip-volume" for="pip-volume">
-                        <span class="visually-hidden">Volume</span>
-                        <input id="pip-volume"
-                               type="range"
-                               min="0"
-                               max="1"
-                               value="1"
-                               step="0.05"
-                               aria-label="Volume">
-                    </label>
-                    <button class="btn btn-outline-secondary" id="player-fullscreen" type="button" aria-label="Enter Fullscreen" title="Enter Fullscreen"><i class="bi-fullscreen" aria-hidden="true"></i><span class="b2-control-text">Fullscreen</span></button>
-                    <button class="btn btn-outline-secondary"
-                            id="cast-captions-toggle"
-                            type="button"
-                            aria-pressed="false"
-                            aria-label="Turn Captions On"
-                            title="Turn Captions On"
-                            disabled><span class="b2-control-label"><i class="bi-badge-cc b2-captions-off" aria-hidden="true"></i><i class="bi-badge-cc-fill b2-captions-on" aria-hidden="true"></i><span class="b2-control-text">Captions: Off</span></span><span class="b2-control-size" aria-hidden="true">Captions: Off</span><span class="b2-control-size" aria-hidden="true">Captions: On</span></button>
-                    <button class="btn btn-outline-secondary"
-                            id="picture-in-picture"
-                            type="button"
-                            aria-label="Enter Picture-in-Picture"
-                            title="Enter Picture-in-Picture"
-                            aria-pressed="false"
-                            hidden><span class="b2-control-label"><span class="b2-control-text">Pop Out</span> <i class="bi-box-arrow-up-right b2-pip-enter" aria-hidden="true"></i><i class="bi-box-arrow-up-right b2-pip-return" aria-hidden="true"></i></span></button>
-                    <button class="btn btn-outline-secondary"
-                            id="cast-video"
-                            type="button"
-                            aria-label="Choose Playback Device"
-                            title="Choose Playback Device"
-                            disabled>
-                        <span class="b2-control-label">
-                            <span class="b2-control-text">Cast</span>
-                            <svg class="b2-chromecast-icon"
-                                 viewBox="0 0 24 24"
-                                 aria-hidden="true"
-                                 focusable="false">
-                                <rect x="9" y="3" width="12" height="12" rx="1.5" fill="none" stroke="currentColor" stroke-width="2"></rect>
-                                <path d="M3 14a9 9 0 0 1 9 9M3 19a4 4 0 0 1 4 4" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="2">
-                                </path>
-                                <circle cx="3" cy="23" r="1" fill="currentColor"></circle>
-                            </svg>
-                        </span>
-                    </button>
-                </div>
+                    <div class="b2-control-group b2-transport-controls"
+                         role="group"
+                         aria-label="Playback controls">
+                        <button class="btn btn-outline-secondary"
+                                id="seek-back"
+                                type="button"
+                                aria-label="Back 10 Seconds"
+                                title="Back 10 Seconds"><span class="b2-control-label"><i class="bi-skip-backward-fill" aria-hidden="true"></i> <span class="b2-control-text">10 Sec</span></span></button>
+                        <button class="btn btn-primary"
+                                id="play-pause"
+                                type="button"
+                                aria-label="Play Video"
+                                title="Play Video"
+                                aria-pressed="false"
+                                disabled><span class="b2-control-label"><i class="bi-play-fill" aria-hidden="true"></i> <span class="b2-control-text">Play</span></span><span class="b2-control-size" aria-hidden="true"><i class="bi-play-fill"></i> Play</span><span class="b2-control-size" aria-hidden="true"><i class="bi-pause-fill"></i> Pause</span></button>
+                        <button class="btn btn-outline-secondary"
+                                id="seek-forward"
+                                type="button"
+                                aria-label="Forward 10 Seconds"
+                                title="Forward 10 Seconds"><span class="b2-control-label"><span class="b2-control-text">10 Sec</span> <i class="bi-skip-forward-fill" aria-hidden="true"></i></span></button>
+                    </div>
+                    <div class="b2-control-group b2-option-controls"
+                         role="group"
+                         aria-label="Playback options">
+                        <button class="btn btn-outline-secondary"
+                                id="pip-mute"
+                                type="button"
+                                aria-label="Mute Video"
+                                title="Mute Video"
+                                aria-pressed="false"><span class="b2-control-label"><i class="bi-volume-up-fill b2-volume-on" aria-hidden="true"></i><i class="bi-volume-mute-fill b2-volume-off" aria-hidden="true"></i><span class="b2-control-text">Mute</span></span></button>
+                        <label class="b2-pip-volume" for="pip-volume">
+                            <span class="visually-hidden">Volume</span>
+                            <input id="pip-volume"
+                                   type="range"
+                                   min="0"
+                                   max="1"
+                                   value="1"
+                                   step="0.05"
+                                   aria-label="Volume">
+                        </label>
+                        <button class="btn btn-outline-secondary"
+                                id="player-fullscreen"
+                                type="button"
+                                aria-label="Enter Fullscreen"
+                                title="Enter Fullscreen"><i class="bi-fullscreen" aria-hidden="true"></i><span class="b2-control-text">Fullscreen</span></button>
+                        <button class="btn btn-outline-secondary"
+                                id="cast-captions-toggle"
+                                type="button"
+                                aria-pressed="false"
+                                aria-label="Turn Captions On"
+                                title="Turn Captions On"
+                                disabled><span class="b2-control-label"><i class="bi-badge-cc b2-captions-off" aria-hidden="true"></i><i class="bi-badge-cc-fill b2-captions-on" aria-hidden="true"></i><span class="b2-control-text">Captions: Off</span></span><span class="b2-control-size" aria-hidden="true">Captions: Off</span><span class="b2-control-size" aria-hidden="true">Captions: On</span></button>
+                        <button class="btn btn-outline-secondary"
+                                id="picture-in-picture"
+                                type="button"
+                                aria-label="Enter Picture-in-Picture"
+                                title="Enter Picture-in-Picture"
+                                aria-pressed="false"
+                                hidden><span class="b2-control-label"><span class="b2-control-text">Pop Out</span> <i class="bi-box-arrow-up-right b2-pip-enter" aria-hidden="true"></i><i class="bi-box-arrow-up-right b2-pip-return" aria-hidden="true"></i></span></button>
+                        <button class="btn btn-outline-secondary"
+                                id="cast-video"
+                                type="button"
+                                aria-label="Choose Playback Device"
+                                title="Choose Playback Device"
+                                disabled>
+                            <span class="b2-control-label">
+                                <span class="b2-control-text">Cast</span>
+                                <svg class="b2-chromecast-icon"
+                                     viewBox="0 0 24 24"
+                                     aria-hidden="true"
+                                     focusable="false">
+                                    <rect x="9" y="3" width="12" height="12" rx="1.5" fill="none" stroke="currentColor" stroke-width="2"></rect>
+                                    <path d="M3 14a9 9 0 0 1 9 9M3 19a4 4 0 0 1 4 4" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="2">
+                                    </path>
+                                    <circle cx="3" cy="23" r="1" fill="currentColor"></circle>
+                                </svg>
+                            </span>
+                        </button>
+                    </div>
                 </div>
             </div>
         </section>
         <div class="b2-control-group justify-content-center my-2">
             <button class="btn btn-outline-secondary" id="start-over" type="button"><span class="b2-control-label"><i class="bi-arrow-counterclockwise"></i> Start Over</span></button>
-            {% if next_url %}<button class="btn {% if player_config.binge_mode %}btn-success{% else %}btn-danger{% endif %}"
-                    id="binge-toggle"
-                    type="button"
-                    aria-pressed="{{ player_config.binge_mode|yesno:'true,false' }}"><span class="b2-control-label">Binge Mode: {% if player_config.binge_mode %}On{% else %}Off{% endif %}</span><span class="b2-control-size" aria-hidden="true">Binge Mode: On</span><span class="b2-control-size" aria-hidden="true">Binge Mode: Off</span></button>
+            {% if next_url %}
+                <button class="btn {% if player_config.binge_mode %}btn-success{% else %}btn-danger{% endif %}"
+                        id="binge-toggle"
+                        type="button"
+                        aria-pressed="{{ player_config.binge_mode|yesno:'true,false' }}"><span class="b2-control-label">Binge Mode: {% if player_config.binge_mode %}On{% else %}Off{% endif %}</span><span class="b2-control-size" aria-hidden="true">Binge Mode: On</span><span class="b2-control-size" aria-hidden="true">Binge Mode: Off</span></button>
             {% endif %}
         </div>
         <nav class="b2-episode-nav" aria-label="Episode navigation">

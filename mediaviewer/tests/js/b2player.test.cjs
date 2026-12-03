@@ -1617,7 +1617,7 @@ test("below-video controls row always contains Start Over and conditionally cont
     const belowVideoRow = template.match(/<\/section>\s*<div class="b2-control-group justify-content-center my-2">([\s\S]*?)<\/div>\s*<nav class="b2-episode-nav"/);
     assert.ok(belowVideoRow, "controls row follows player card and precedes episode navigation");
     assert.match(belowVideoRow[1], /<button class="btn btn-outline-secondary" id="start-over" type="button"><span class="b2-control-label"><i class="bi-arrow-counterclockwise"><\/i> Start Over<\/span><\/button>/);
-    assert.match(belowVideoRow[1], /\{% if next_url %\}<button class="btn \{% if player_config\.binge_mode %\}btn-success\{% else %\}btn-danger\{% endif %\}"/);
+    assert.match(belowVideoRow[1], /\{% if next_url %\}\s*<button class="btn \{% if player_config\.binge_mode %\}btn-success\{% else %\}btn-danger\{% endif %\}"/);
     assert.match(belowVideoRow[1], /id="binge-toggle"/);
     const startOverMarkup = belowVideoRow[1].slice(0, belowVideoRow[1].indexOf("</button>") + "</button>".length);
     assert.doesNotMatch(startOverMarkup, /\{% if next_url %\}/);
