@@ -259,13 +259,14 @@ function createPlayer(fetcher = async () => ({ ok: true, json: async () => ({ of
         if (elements[id]) transportControls.appendChild(elements[id]);
     }
     transportControls.appendChild(volumeLabel);
-    for (const id of ["seek-forward", "start-over"]) {
+    for (const id of ["seek-forward"]) {
         if (elements[id]) transportControls.appendChild(elements[id]);
     }
     for (const id of ["cast-captions-toggle", "picture-in-picture", "cast-video"]) {
         if (elements[id]) optionControls.appendChild(elements[id]);
     }
     bingeControls.appendChild(elements["binge-toggle"]);
+    bingeControls.appendChild(elements["start-over"]);
     optionControls.appendChild(elements["playback-speed"]);
     optionControls.appendChild(elements["player-fullscreen"]);
     const afterTools = createNode("div");
@@ -773,6 +774,7 @@ test("Document Picture-in-Picture moves the existing player and restores it on c
     assert.equal(player.volumeLabel.hidden, false);
     assert.equal(player.tools.parentNode, player.card);
     assert.equal(player.elements["binge-toggle"].parentNode, player.bingeControls);
+    assert.equal(player.elements["start-over"].parentNode, player.bingeControls);
     assert.equal(player.bingeControls.parentNode, player.main);
     assert.equal(player.timelineLabel.parentNode, player.tools);
     assert.equal(player.timelineLabel.nextSibling, player.originalTimelineNextSibling);
@@ -793,6 +795,7 @@ test("Document Picture-in-Picture moves the existing player and restores it on c
     assert.equal(button.hidden, false);
     assert.equal(player.card.parentNode, pipWindow.document.body);
     assert.equal(player.elements["binge-toggle"].parentNode, player.bingeControls, "binge toggle stays in the main-page row during PiP");
+    assert.equal(player.elements["start-over"].parentNode, player.bingeControls, "Start Over stays in the main-page row during PiP");
     assert.equal(player.video.parentNode, player.frame);
     assert.equal(player.video.textTracks[0], track);
     assert.equal(track.mode, "disabled");
@@ -1269,7 +1272,7 @@ test("playback button sits between seek controls and keeps its state icon", asyn
     assert.match(controls, /class="b2-control-group b2-option-controls"\s+role="group"\s+aria-label="Playback options"/);
     assert.ok(controls.indexOf('id="seek-back"') < controls.indexOf('id="play-pause"'));
     assert.ok(controls.indexOf('id="play-pause"') < controls.indexOf('id="seek-forward"'));
-    assert.ok(controls.indexOf('id="start-over"') < controls.indexOf('id="cast-captions-toggle"'));
+    assert.doesNotMatch(controls, /id="start-over"/);
     const markup = controls.match(/<button\b[^>]*id="play-pause"[^>]*>([\s\S]*?)<\/button>/)[0];
     assert.match(markup, /class="b2-control-label"><i class="bi-play-fill" aria-hidden="true"><\/i>\s*<span class="b2-control-text">Play<\/span><\/span>/);
     assert.match(markup, /class="b2-control-size" aria-hidden="true"><i class="bi-play-fill"><\/i>\s*Play<\/span>/);
@@ -1304,10 +1307,18 @@ test("playback button sits between seek controls and keeps its state icon", asyn
     assert.equal(button.iconClass, "bi-play-fill");
 });
 
-test("binge toggle stays below the player card in its own conditional controls row", () => {
+test("below-video controls row always contains Start Over and conditionally contains Binge Mode", () => {
     const playerCard = template.match(/<section class="b2-player-card"[\s\S]*?<\/section>/)[0];
     assert.doesNotMatch(playerCard, /id="binge-toggle"/);
-    assert.match(template, /<\/section>\s*\{% if next_url %\}<div class="b2-control-group justify-content-center my-2">[\s\S]*?id="binge-toggle"[\s\S]*?<\/div>\{% endif %\}\s*<nav class="b2-episode-nav"/);
+    assert.doesNotMatch(playerCard, /id="start-over"/);
+    const belowVideoRow = template.match(/<\/section>\s*<div class="b2-control-group justify-content-center my-2">([\s\S]*?)<\/div>\s*<nav class="b2-episode-nav"/);
+    assert.ok(belowVideoRow, "controls row follows player card and precedes episode navigation");
+    assert.match(belowVideoRow[1], /<button class="btn btn-outline-secondary" id="start-over" type="button"><span class="b2-control-label"><i class="bi-arrow-counterclockwise"><\/i> Start Over<\/span><\/button>/);
+    assert.match(belowVideoRow[1], /\{% if next_url %\}<button class="btn \{% if player_config\.binge_mode %\}btn-success\{% else %\}btn-danger\{% endif %\}"/);
+    assert.match(belowVideoRow[1], /id="binge-toggle"/);
+    const startOverMarkup = belowVideoRow[1].slice(0, belowVideoRow[1].indexOf("</button>") + "</button>".length);
+    assert.doesNotMatch(startOverMarkup, /\{% if next_url %\}/);
+    assert.match(belowVideoRow[1], /<\/button>\s*\{% endif %\}/);
 });
 
 test("local play button waits for resume readiness and follows native playback events", async () => {
