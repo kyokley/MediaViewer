@@ -249,7 +249,7 @@ function createPlayer(fetcher = async () => ({ ok: true, json: async () => ({ of
     frame.appendChild(video);
     video.closest = (selector) => selector === ".b2-player-card" ? card : null;
     for (const id of ["player-status"]) frame.appendChild(elements[id]);
-    frame.appendChild(timelineLabel);
+    tools.appendChild(timelineLabel);
     const afterTimeline = createNode("div");
     frame.appendChild(afterTimeline);
     tools.append(transportControls, optionControls);
@@ -491,8 +491,19 @@ test("Document Picture-in-Picture custom controls and stylesheet hooks exist", (
 
 test("main player exposes the shared timeline and hover timestamp", () => {
     assert.match(template, /<div class="b2-pip-timeline"[^>]*>/);
-    assert.match(styles, /\.b2-video-frame \.b2-pip-timeline/);
+    assert.match(styles, /body:not\(\.b2-pip-document\) \.b2-player-tools\s*\{[^}]*position:\s*absolute;[^}]*opacity:\s*0;[^}]*pointer-events:\s*none/);
+    assert.match(styles, /body:not\(\.b2-pip-document\) \.b2-player-card:hover \.b2-player-tools,\s*body:not\(\.b2-pip-document\) \.b2-player-tools:has\(:focus-visible\)/);
+    assert.match(styles, /@media\s*\(hover:\s*none\)\s*\{[^}]*body:not\(\.b2-pip-document\) \.b2-player-tools\s*\{[^}]*opacity:\s*1;[^}]*pointer-events:\s*auto/);
+    assert.match(styles, /@media\s*\(prefers-reduced-motion:\s*reduce\)\s*\{[^}]*body:not\(\.b2-pip-document\) \.b2-player-tools\s*\{[^}]*transition:\s*none/);
+    assert.match(styles, /body:not\(\.b2-pip-document\) \.b2-player-tools \.b2-pip-timeline\s*\{[^}]*order:\s*-1/);
+    assert.match(styles, /body:not\(\.b2-pip-document\) \.b2-pip-timeline\s*\{[^}]*position:\s*relative/);
+    assert.match(styles, /body:not\(\.b2-pip-document\) \.b2-player-tools\s*\{[^}]*max-height:\s*100%;[^}]*overflow:\s*auto/);
+    assert.match(styles, /body:not\(\.b2-pip-document\) \.b2-player-card:hover \.b2-video-frame video::-webkit-media-text-track-container/);
+    assert.doesNotMatch(styles, /body:not\(\.b2-pip-document\) \.b2-video-frame\s*\{\s*margin-bottom/);
+    assert.match(styles, /body:not\(\.b2-pip-document\) \.b2-player-status\s*\{\s*inset:\s*1rem 0 auto/);
+    assert.match(styles, /\.b2-player-card:fullscreen \.b2-player-tools\s*\{[^}]*padding:\s*2\.75rem \.65rem \.65rem/);
     assert.doesNotMatch(template.match(/<div class="b2-pip-timeline"[^>]*>/)[0], /hidden/);
+    assert.match(template, /<div class="b2-player-tools">\s*<div class="b2-pip-timeline"/);
 });
 
 test("main timeline previews clamped local time without seeking", async () => {
@@ -758,7 +769,7 @@ test("Document Picture-in-Picture moves the existing player and restores it on c
     assert.equal(mute.hidden, false);
     assert.equal(player.volumeLabel.hidden, false);
     assert.equal(player.tools.parentNode, player.card);
-    assert.equal(player.timelineLabel.parentNode, player.frame);
+    assert.equal(player.timelineLabel.parentNode, player.tools);
     assert.equal(player.timelineLabel.nextSibling, player.originalTimelineNextSibling);
     assert.equal(player.volumeLabel.parentNode, player.transportControls);
     assert.equal(player.volumeLabel.nextSibling, player.originalVolumeNextSibling);
@@ -882,7 +893,7 @@ test("Document Picture-in-Picture moves the existing player and restores it on c
     assert.equal(captions.attributes["aria-pressed"], "true");
     assert.equal(player.timelineLabel.hidden, false);
     assert.equal(player.tools.nextSibling, player.originalToolsNextSibling);
-    assert.equal(player.timelineLabel.parentNode, player.frame);
+    assert.equal(player.timelineLabel.parentNode, player.tools);
     assert.equal(player.timelineLabel.nextSibling, player.originalTimelineNextSibling);
     assert.equal(player.volumeLabel.parentNode, player.transportControls);
     assert.equal(player.volumeLabel.nextSibling, player.originalVolumeNextSibling);
@@ -900,7 +911,7 @@ test("Document Picture-in-Picture moves the existing player and restores it on c
     assert.equal(player.card.nextSibling, player.originalNextSibling);
     assert.equal(player.tools.parentNode, player.card);
     assert.equal(player.tools.nextSibling, player.originalToolsNextSibling);
-    assert.equal(player.timelineLabel.parentNode, player.frame);
+    assert.equal(player.timelineLabel.parentNode, player.tools);
     assert.equal(player.timelineLabel.nextSibling, player.originalTimelineNextSibling);
     assert.equal(player.volumeLabel.parentNode, player.transportControls);
     assert.equal(player.volumeLabel.nextSibling, player.originalVolumeNextSibling);
@@ -1156,7 +1167,7 @@ test("Document Picture-in-Picture is hidden without API and tolerates rejection 
     assert.equal(partial.card.nextSibling, partial.originalNextSibling);
     assert.equal(partial.video.controls, false);
     assert.equal(partial.tools.parentNode, partial.card);
-    assert.equal(partial.timelineLabel.parentNode, partial.frame);
+    assert.equal(partial.timelineLabel.parentNode, partial.tools);
     assert.equal(partial.timelineLabel.hidden, false);
     assert.equal(partial.volumeLabel.hidden, false);
     assert.equal(partial.elements["pip-mute"].hidden, false);
@@ -1180,7 +1191,7 @@ test("Document Picture-in-Picture restores and closes on main pagehide or dispos
         assert.equal(player.card.nextSibling, player.originalNextSibling);
         assert.equal(player.tools.parentNode, player.card);
         assert.equal(player.tools.nextSibling, player.originalToolsNextSibling);
-        assert.equal(player.timelineLabel.parentNode, player.frame);
+        assert.equal(player.timelineLabel.parentNode, player.tools);
         assert.equal(player.timelineLabel.nextSibling, player.originalTimelineNextSibling);
         assert.equal(player.volumeLabel.parentNode, player.transportControls);
         assert.equal(player.volumeLabel.nextSibling, player.originalVolumeNextSibling);
