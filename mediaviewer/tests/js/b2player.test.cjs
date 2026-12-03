@@ -403,7 +403,7 @@ function createPlayer(fetcher = async () => ({ ok: true, json: async () => ({ of
         href: new URL(configPatch.nextAnchor, "https://example.test/player/").href,
         click() { nextAnchorClicks.push(this.href); },
     } : null;
-    const window = { __mediaViewerPlayerShared: sharedRuntime, ...(configPatch.htmx ? { htmx: {} } : {}), ...(configPatch.documentPictureInPicture ? { documentPictureInPicture: configPatch.documentPictureInPicture } : {}), addEventListener(type, fn) { windowListeners[type] = fn; }, removeEventListener(type, fn) { if (windowListeners[type] === fn) delete windowListeners[type]; }, location: { assign(url) { navigations.push(url); } } };
+    const window = { __mediaViewerPlayerShared: sharedRuntime, ...(configPatch.htmx ? { htmx: {} } : {}), ...(configPatch.documentPictureInPicture ? { documentPictureInPicture: configPatch.documentPictureInPicture } : {}), matchMedia(query) { return { matches: Boolean(configPatch.touchControls && (query === "(hover: none)" || query === "(pointer: coarse)")) }; }, addEventListener(type, fn) { windowListeners[type] = fn; }, removeEventListener(type, fn) { if (windowListeners[type] === fn) delete windowListeners[type]; }, location: { assign(url) { navigations.push(url); } } };
     window.__mockProvideCast = () => { window.cast = castApi; window.chrome = chromeApi; };
     const context = {
         document: {
@@ -500,13 +500,15 @@ test("main player exposes the shared timeline and hover timestamp", () => {
     assert.match(styles, /body:not\(\.b2-pip-document\) \.b2-player-tools \.b2-option-controls\s*\{[^}]*margin-inline-start:\s*auto/);
     assert.match(styles, /body:not\(\.b2-pip-document\) \.b2-player-tools \.b2-control-text,[\s\S]*?display:\s*none/);
     assert.match(styles, /body:not\(\.b2-pip-document\) \.b2-player-tools \.b2-control-group > button\.btn\s*\{[^}]*min-height:\s*2rem;[^}]*font-size:\s*\.8rem/);
-    assert.match(styles, /body:not\(\.b2-pip-document\) \.b2-player-card:hover \.b2-player-tools,\s*body:not\(\.b2-pip-document\) \.b2-player-tools:has\(:focus-visible\)/);
-    assert.match(styles, /@media\s*\(hover:\s*none\)\s*\{[^}]*body:not\(\.b2-pip-document\) \.b2-player-tools\s*\{[^}]*opacity:\s*1;[^}]*pointer-events:\s*auto/);
+    assert.match(styles, /@media\s*\(hover:\s*hover\) and \(pointer:\s*fine\)\s*\{[^}]*\.b2-player-card:hover \.b2-player-tools/);
+    assert.match(styles, /@media\s*\(hover:\s*none\), \(pointer:\s*coarse\)\s*\{[^}]*\.b2-player-card \.b2-player-tools\s*\{[^}]*opacity:\s*0;[^}]*pointer-events:\s*none/);
+    assert.match(styles, /\.b2-player-card\.b2-mobile-controls-visible \.b2-player-tools/);
+    assert.match(styles, /body:not\(\.b2-pip-document\) \.b2-player-tools:has\(:focus-visible\)/);
     assert.match(styles, /@media\s*\(prefers-reduced-motion:\s*reduce\)\s*\{[^}]*body:not\(\.b2-pip-document\) \.b2-player-tools\s*\{[^}]*transition:\s*none/);
     assert.match(styles, /body:not\(\.b2-pip-document\) \.b2-player-tools \.b2-pip-timeline\s*\{[^}]*order:\s*-1/);
     assert.match(styles, /body:not\(\.b2-pip-document\) \.b2-pip-timeline\s*\{[^}]*position:\s*relative/);
     assert.match(styles, /body:not\(\.b2-pip-document\) \.b2-player-tools\s*\{[^}]*max-height:\s*100%;[^}]*overflow:\s*auto/);
-    assert.match(styles, /body:not\(\.b2-pip-document\) \.b2-player-card:hover \.b2-video-frame video::-webkit-media-text-track-container/);
+    assert.match(styles, /@media\s*\(hover:\s*hover\) and \(pointer:\s*fine\)[\s\S]*?\.b2-player-card:hover \.b2-video-frame video::-webkit-media-text-track-container/);
     assert.doesNotMatch(styles, /body:not\(\.b2-pip-document\) \.b2-video-frame\s*\{\s*margin-bottom/);
     assert.match(styles, /body:not\(\.b2-pip-document\) \.b2-player-status\s*\{\s*inset:\s*1rem 0 auto/);
     assert.match(styles, /\.b2-player-card:fullscreen \.b2-player-tools\s*\{[^}]*padding:\s*2\.75rem \.65rem \.65rem/);
@@ -525,6 +527,69 @@ test("main overlay omits playback-speed control and handlers", () => {
     assert.doesNotMatch(template, /b2-speed-control|playback-speed|Playback speed/);
     assert.doesNotMatch(source, /playback-speed|speedSelect|syncPlaybackRate/);
     assert.doesNotMatch(styles, /\.b2-speed-control/);
+});
+
+test("mobile video taps reveal the overlay for three seconds without toggling playback", async () => {
+    const player = createPlayer(async () => media(), {
+        testMediaFetch: true,
+        touchControls: true,
+    });
+    await tick();
+    player.video.dispatch("loadedmetadata");
+    await tick();
+    assert.equal(player.card.classList.contains("b2-mobile-controls-visible"), false);
+    player.video.dispatch("click");
+    assert.equal(player.card.classList.contains("b2-mobile-controls-visible"), true);
+    assert.equal(player.video.paused, true, "a video tap reveals controls without playing");
+    player.advanceTimeouts(2999);
+    assert.equal(player.card.classList.contains("b2-mobile-controls-visible"), true);
+    player.video.dispatch("click");
+    player.advanceTimeouts(2999);
+    assert.equal(player.card.classList.contains("b2-mobile-controls-visible"), true, "repeat tap restarts the timer");
+    player.advanceTimeouts(1);
+    assert.equal(player.card.classList.contains("b2-mobile-controls-visible"), false);
+    assert.equal(player.video.paused, true);
+
+    player.video.dispatch("click");
+    player.tools.dispatch("pointerdown", { pointerType: "touch" });
+    player.advanceTimeouts(4000);
+    assert.equal(player.card.classList.contains("b2-mobile-controls-visible"), true, "held pointer keeps controls visible");
+    player.documentListeners.pointerup?.({ pointerType: "touch" });
+    player.advanceTimeouts(2999);
+    assert.equal(player.card.classList.contains("b2-mobile-controls-visible"), true);
+    player.advanceTimeouts(1);
+    assert.equal(player.card.classList.contains("b2-mobile-controls-visible"), false);
+    player.elements["play-pause"].click();
+    await tick();
+    assert.equal(player.video.paused, false, "the play button still starts playback");
+    player.video.dispatch("click");
+    assert.equal(player.video.paused, false, "video tap does not pause on mobile");
+    player.context.window.MediaViewerPlayer.dispose();
+
+    const castPlayer = createPlayer(async () => media(), {
+        testMediaFetch: true,
+        touchControls: true,
+    });
+    await tick();
+    castPlayer.video.dispatch("loadedmetadata");
+    await tick();
+    castPlayer.context.window.cast.context.sessionListener({ sessionState: "SESSION_STARTED" });
+    await tick();
+    const remote = castPlayer.context.window.cast.session.getMediaSession();
+    castPlayer.video.dispatch("click");
+    assert.equal(castPlayer.card.classList.contains("b2-mobile-controls-visible"), true);
+    assert.equal(remote.playCalls, undefined, "mobile video tap does not start remote playback");
+    assert.equal(remote.pauseCalls, undefined, "mobile video tap does not pause remote playback");
+    castPlayer.context.window.MediaViewerPlayer.dispose();
+
+    const disposed = createPlayer(async () => media(), {
+        testMediaFetch: true,
+        touchControls: true,
+    });
+    disposed.video.dispatch("click");
+    disposed.context.window.MediaViewerPlayer.dispose();
+    disposed.advanceTimeouts(3000);
+    assert.equal(disposed.card.classList.contains("b2-mobile-controls-visible"), false, "dispose clears mobile reveal state and timer");
 });
 
 test("main timeline previews clamped local time without seeking", async () => {

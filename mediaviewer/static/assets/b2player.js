@@ -32,6 +32,16 @@
     const listeners = [];
     const playerCard = video.closest(".b2-player-card");
     const playerTools = playerCard?.querySelector?.(".b2-player-tools");
+    const mobileControls = (() => {
+      try {
+        return Boolean(
+          window.matchMedia?.("(hover: none)").matches ||
+          window.matchMedia?.("(pointer: coarse)").matches,
+        );
+      } catch (_) {
+        return false;
+      }
+    })();
     const playerFrame = video.parentNode;
     const pipButton = document.getElementById("picture-in-picture");
     const fullscreenButton = document.getElementById("player-fullscreen");
@@ -52,6 +62,8 @@
     let pipToolsPlaceholder = null;
     let pipTimelinePlaceholder = null;
     let pipHoverClientX = null;
+    let mobileControlsTimer = null;
+    let mobilePointerActive = false;
     video.controls = false;
     let lastNonzeroVolume =
       Number.isFinite(video.volume) && video.volume > 0 ? video.volume : 1;
@@ -62,6 +74,23 @@
     const hidePipHoverTime = () => {
       pipHoverClientX = null;
       if (pipHoverTime) pipHoverTime.hidden = true;
+    };
+    const clearMobileControlsTimer = () => {
+      if (mobileControlsTimer !== null) clearTimeout(mobileControlsTimer);
+      mobileControlsTimer = null;
+    };
+    const revealMobileControls = (scheduleHide = true) => {
+      if (!mobileControls || !playerCard) return;
+      clearMobileControlsTimer();
+      playerCard.classList.add("b2-mobile-controls-visible");
+      hidePipHoverTime();
+      if (!scheduleHide || mobilePointerActive) return;
+      mobileControlsTimer = setTimeout(() => {
+        mobileControlsTimer = null;
+        if (!alive()) return;
+        playerCard.classList.remove("b2-mobile-controls-visible");
+        hidePipHoverTime();
+      }, 3000);
     };
     const pipSupported =
       typeof pipApi?.requestWindow === "function" && Boolean(playerCard);
@@ -80,6 +109,9 @@
     };
     const restorePip = () => {
       if (!pipPlaceholder) return;
+      clearMobileControlsTimer();
+      mobilePointerActive = false;
+      playerCard.classList.remove("b2-mobile-controls-visible");
       pipKeyboardDocument?.removeEventListener("keydown", handlePlayerKeydown);
       pipKeyboardDocument = null;
       hidePipHoverTime();
@@ -119,6 +151,9 @@
         return;
       }
       pipRequestPending = true;
+      clearMobileControlsTimer();
+      mobilePointerActive = false;
+      playerCard.classList.remove("b2-mobile-controls-visible");
       let nextWindow;
       try {
         nextWindow = await pipApi.requestWindow({ width: 480, height: 420 });
@@ -207,6 +242,19 @@
         target.removeEventListener?.(type, handler, options),
       );
     };
+    listen(playerTools, "click", () => revealMobileControls());
+    listen(playerTools, "pointerdown", () => {
+      if (!mobileControls) return;
+      mobilePointerActive = true;
+      revealMobileControls(false);
+    });
+    const releaseMobilePointer = () => {
+      if (!mobileControls || !mobilePointerActive) return;
+      mobilePointerActive = false;
+      revealMobileControls();
+    };
+    listen(document, "pointerup", releaseMobilePointer);
+    listen(document, "pointercancel", releaseMobilePointer);
     const fullscreenSupported = Boolean(
       playerCard &&
       document.fullscreenEnabled !== false &&
@@ -1615,6 +1663,15 @@
     };
     listen(playPauseButton, "click", togglePlayback);
     listen(video, "click", () => {
+      const inPipDocument = Boolean(
+        pipWindow &&
+        !pipWindow.closed &&
+        video.ownerDocument === pipWindow.document,
+      );
+      if (mobileControls && !inPipDocument) {
+        revealMobileControls();
+        return;
+      }
       if (castRemoteActive) {
         togglePlayback();
         return;
@@ -1921,6 +1978,9 @@
       }
       flushOnExit();
       disposed = true;
+      clearMobileControlsTimer();
+      mobilePointerActive = false;
+      playerCard?.classList.remove("b2-mobile-controls-visible");
       clearStatusFadeTimers();
       statusObserver.disconnect();
       localPlaySequence += 1;
