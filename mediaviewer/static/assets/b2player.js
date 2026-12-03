@@ -203,6 +203,7 @@
     };
     listen(pipButton, "click", enterPip);
     const alive = () => !disposed;
+    let castRemoteActive = false;
     let statusFadeTimer = null;
     let statusClearTimer = null;
     const clearStatusFadeTimers = () => {
@@ -216,6 +217,13 @@
       if (!alive()) return;
       status.removeAttribute("data-fading");
       if (!status.textContent.trim()) return;
+      if (
+        castRemoteActive &&
+        ["Connecting to Chromecast", "Playing on Chromecast"].includes(
+          status.textContent.trim(),
+        )
+      )
+        return;
       statusFadeTimer = setTimeout(() => {
         statusFadeTimer = null;
         if (!alive() || !status.textContent.trim()) return;
@@ -227,7 +235,12 @@
           : 500;
         statusClearTimer = setTimeout(() => {
           statusClearTimer = null;
-          if (alive()) status.textContent = "";
+          if (!alive()) return;
+          if (castRemoteActive) {
+            status.textContent = "Playing on Chromecast";
+            return;
+          }
+          status.textContent = "";
         }, fadeDuration);
       }, 15000);
     };
@@ -526,7 +539,6 @@
     let castContext = null;
     let castState = null;
     let castRequestPending = false;
-    let castRemoteActive = false;
     let castMediaSession = null;
     let castMediaUpdate = null;
     let castSessionUpdate = null;
@@ -1127,6 +1139,7 @@
       { fadeOut = false } = {},
     ) => {
       if (!alive() || ownerGeneration !== generation) return;
+      if (castRemoteActive && message === "") message = "Playing on Chromecast";
       if (
         castRemoteActive &&
         message !== "Connecting to Chromecast" &&
