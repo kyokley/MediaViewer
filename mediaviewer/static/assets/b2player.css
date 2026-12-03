@@ -415,93 +415,20 @@ body:not(.b2-pip-document) .b2-player-tools:has(:focus-visible) {
     }
 }
 
-@media (hover: none), (pointer: coarse) {
-    body:not(.b2-pip-document) .b2-player-card .b2-player-tools {
-        opacity: 0;
-        pointer-events: none;
-    }
-
-    body:not(.b2-pip-document) .b2-player-card.b2-mobile-controls-visible .b2-player-tools,
-    body:not(.b2-pip-document) .b2-player-card:has(.b2-player-tools :focus-visible) .b2-player-tools {
-        opacity: 1;
-        pointer-events: auto;
-    }
-
-    body:not(.b2-pip-document) .b2-player-card.b2-mobile-controls-visible .b2-video-frame video::-webkit-media-text-track-container,
-    body:not(.b2-pip-document) .b2-player-card:has(.b2-player-tools :focus-visible) .b2-video-frame video::-webkit-media-text-track-container {
-        transform: translateY(-8rem);
-    }
+.b2-player-card.b2-native-mobile-controls .b2-player-tools {
+    display: none !important;
 }
 
-body:not(.b2-pip-document) .b2-player-card.b2-touch-controls .b2-player-tools {
-    opacity: 0;
+.b2-player-card.b2-native-mobile-controls .b2-player-status {
     pointer-events: none;
 }
 
-body:not(.b2-pip-document) .b2-player-card.b2-touch-controls.b2-mobile-controls-visible .b2-player-tools,
-body:not(.b2-pip-document) .b2-player-card.b2-touch-controls:has(.b2-player-tools :focus-visible) .b2-player-tools {
-    opacity: 1;
+.b2-player-card.b2-native-mobile-controls .b2-player-status button {
     pointer-events: auto;
 }
 
-body:not(.b2-pip-document) .b2-player-card.b2-touch-controls .b2-video-frame video::-webkit-media-text-track-container {
-    transform: none;
-}
-
-body:not(.b2-pip-document) .b2-player-card.b2-touch-controls.b2-mobile-controls-visible .b2-video-frame video::-webkit-media-text-track-container,
-body:not(.b2-pip-document) .b2-player-card.b2-touch-controls:has(.b2-player-tools :focus-visible) .b2-video-frame video::-webkit-media-text-track-container {
-    transform: translateY(-8rem);
-}
-
-.b2-pip-document .b2-player-card-pip.b2-touch-controls .b2-player-tools {
-    opacity: 0;
-    pointer-events: none;
-}
-
-.b2-pip-document .b2-player-card-pip.b2-touch-controls.b2-mobile-controls-visible .b2-player-tools,
-.b2-pip-document .b2-player-card-pip.b2-touch-controls:has(.b2-player-tools :focus-visible) .b2-player-tools {
-    opacity: 1;
-    pointer-events: auto;
-}
-
-body:not(.b2-pip-document) .b2-video-frame:has(#cast-video.b2-mobile-cast-control) .b2-player-status {
-    padding-inline: 4rem;
-}
-
-body:not(.b2-pip-document) #cast-video.b2-mobile-cast-control {
-    position: absolute;
-    inset: .75rem .75rem auto auto;
-    z-index: 4;
-    height: 2rem;
-    padding: .25rem .5rem;
-    opacity: 0;
-    pointer-events: none;
-    transition: opacity .25s ease;
-}
-
-@media (prefers-reduced-motion: reduce) {
-    body:not(.b2-pip-document) #cast-video.b2-mobile-cast-control {
-        transition: none;
-    }
-}
-
-body:not(.b2-pip-document) #cast-video.b2-mobile-cast-control .b2-control-text {
-    display: none;
-}
-
-body:not(.b2-pip-document) .b2-player-card.b2-mobile-controls-visible #cast-video.b2-mobile-cast-control,
-body:not(.b2-pip-document) .b2-player-card:has(#cast-video:focus-visible) #cast-video.b2-mobile-cast-control {
-    opacity: 1;
-    pointer-events: auto;
-}
-
-body:not(.b2-pip-document) .b2-player-card:has(#cast-video:focus-visible) .b2-player-tools {
-    opacity: 1;
-    pointer-events: auto;
-}
-
-body:not(.b2-pip-document) .b2-player-card:has(#cast-video:focus-visible) .b2-video-frame video::-webkit-media-text-track-container {
-    transform: translateY(-8rem);
+.b2-player-card.b2-native-mobile-controls .b2-video-frame video::-webkit-media-text-track-container {
+    transform: none !important;
 }
 
 @media (prefers-reduced-motion: reduce) {

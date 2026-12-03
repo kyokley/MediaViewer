@@ -165,7 +165,11 @@ function createPlayer(fetcher = async () => ({ ok: true, json: async () => ({ of
         get() { return this._html; },
     });
     const video = {
-        currentTime: 0, duration: 100, paused: true, controls: true, muted: false, volume: 1, readyState: 0, children: [], loadCalls: 0,
+        currentTime: 0, duration: 100, paused: true, controls: true, disablePictureInPicture: false, muted: false, volume: 1, readyState: 0, children: [], loadCalls: 0,
+        attributeValues: { controlslist: configPatch.controlslist || "noremoteplayback" },
+        getAttribute(name) { return this.attributeValues[name] ?? null; },
+        setAttribute(name, value) { this.attributeValues[name] = String(value); },
+        removeAttribute(name) { delete this.attributeValues[name]; },
         textTracks,
         append(child) {
             child.remove = () => {
@@ -500,12 +504,9 @@ test("main player exposes the shared timeline and hover timestamp", () => {
     assert.match(styles, /body:not\(\.b2-pip-document\) \.b2-player-tools \.b2-option-controls\s*\{[^}]*margin-inline-start:\s*auto/);
     assert.match(styles, /body:not\(\.b2-pip-document\) \.b2-player-tools \.b2-control-text,[\s\S]*?display:\s*none/);
     assert.match(styles, /body:not\(\.b2-pip-document\) \.b2-player-tools \.b2-control-group > button\.btn\s*\{[^}]*min-height:\s*2rem;[^}]*font-size:\s*\.8rem/);
-    assert.match(styles, /#cast-video\.b2-mobile-cast-control\s*\{[^}]*position:\s*absolute;[^}]*inset:\s*\.75rem \.75rem auto auto/);
-    assert.match(styles, /#cast-video\.b2-mobile-cast-control\s*\{[^}]*z-index:\s*4/);
-    assert.match(styles, /\.b2-pip-document #cast-video\s*\{\s*display:\s*none/);
     assert.match(styles, /@media\s*\(hover:\s*hover\) and \(pointer:\s*fine\)\s*\{[^}]*\.b2-player-card:hover \.b2-player-tools/);
-    assert.match(styles, /@media\s*\(hover:\s*none\), \(pointer:\s*coarse\)\s*\{[^}]*\.b2-player-card \.b2-player-tools\s*\{[^}]*opacity:\s*0;[^}]*pointer-events:\s*none/);
-    assert.match(styles, /\.b2-player-card\.b2-mobile-controls-visible \.b2-player-tools/);
+    assert.match(styles, /\.b2-player-card\.b2-native-mobile-controls \.b2-player-tools\s*\{[^}]*display:\s*none/);
+    assert.doesNotMatch(styles, /b2-mobile-controls-visible|b2-touch-controls|b2-mobile-cast-control/);
     assert.match(styles, /body:not\(\.b2-pip-document\) \.b2-player-tools:has\(:focus-visible\)/);
     assert.match(styles, /@media\s*\(prefers-reduced-motion:\s*reduce\)\s*\{[^}]*body:not\(\.b2-pip-document\) \.b2-player-tools\s*\{[^}]*transition:\s*none/);
     assert.match(styles, /body:not\(\.b2-pip-document\) \.b2-player-tools \.b2-pip-timeline\s*\{[^}]*order:\s*-1/);
@@ -532,7 +533,7 @@ test("main overlay omits playback-speed control and handlers", () => {
     assert.doesNotMatch(styles, /\.b2-speed-control/);
 });
 
-test("mobile video taps reveal the overlay for three seconds without toggling playback", async () => {
+test("mobile mode uses native controls and keeps video taps native", async () => {
     const player = createPlayer(async () => media(), {
         testMediaFetch: true,
         touchControls: true,
@@ -540,107 +541,53 @@ test("mobile video taps reveal the overlay for three seconds without toggling pl
     await tick();
     player.video.dispatch("loadedmetadata");
     await tick();
-    assert.equal(player.card.classList.contains("b2-mobile-controls-visible"), false);
+    assert.equal(player.video.controls, true);
+    assert.equal(player.card.classList.contains("b2-native-mobile-controls"), true);
+    assert.equal(player.elements["picture-in-picture"].hidden, true);
+    assert.equal(player.video.disablePictureInPicture, false);
+    assert.doesNotMatch(player.video.getAttribute("controlslist") || "", /\bnoremoteplayback\b/);
     player.video.dispatch("click");
-    assert.equal(player.card.classList.contains("b2-mobile-controls-visible"), true);
-    assert.equal(player.video.paused, true, "a video tap reveals controls without playing");
-    player.advanceTimeouts(2999);
-    assert.equal(player.card.classList.contains("b2-mobile-controls-visible"), true);
-    player.video.dispatch("click");
-    player.advanceTimeouts(2999);
-    assert.equal(player.card.classList.contains("b2-mobile-controls-visible"), true, "repeat tap restarts the timer");
-    player.advanceTimeouts(1);
-    assert.equal(player.card.classList.contains("b2-mobile-controls-visible"), false);
-    assert.equal(player.video.paused, true);
-
-    player.video.dispatch("click");
-    player.tools.dispatch("pointerdown", { pointerType: "touch" });
-    player.advanceTimeouts(4000);
-    assert.equal(player.card.classList.contains("b2-mobile-controls-visible"), true, "held pointer keeps controls visible");
-    player.documentListeners.pointerup?.({ pointerType: "touch" });
-    player.advanceTimeouts(2999);
-    assert.equal(player.card.classList.contains("b2-mobile-controls-visible"), true);
-    player.advanceTimeouts(1);
-    assert.equal(player.card.classList.contains("b2-mobile-controls-visible"), false);
-    player.elements["play-pause"].click();
+    assert.equal(player.video.paused, true, "native video click does not invoke the custom playback handler");
+    const cast = player.context.window.cast;
+    cast.context.sessionListener({ sessionState: "SESSION_STARTED" });
     await tick();
-    assert.equal(player.video.paused, false, "the play button still starts playback");
-    player.video.dispatch("click");
-    assert.equal(player.video.paused, false, "video tap does not pause on mobile");
+    assert.equal(player.video.controls, false, "custom SDK Cast gates local native controls");
+    cast.context.sessionListener({ sessionState: "SESSION_ENDED" });
+    assert.equal(player.video.controls, true, "Cast return restores native controls on mobile");
     player.context.window.MediaViewerPlayer.dispose();
-
-    const castPlayer = createPlayer(async () => media(), {
-        testMediaFetch: true,
-    });
-    await tick();
-    castPlayer.video.dispatch("loadedmetadata");
-    await tick();
-    castPlayer.context.window.cast.context.sessionListener({ sessionState: "SESSION_STARTED" });
-    await tick();
-    const remote = castPlayer.context.window.cast.session.getMediaSession();
-    castPlayer.video.dispatch("pointerdown", { pointerType: "touch" });
-    castPlayer.video.dispatch("click", { sourceCapabilities: { firesTouchEvents: true } });
-    assert.equal(castPlayer.card.classList.contains("b2-mobile-controls-visible"), true);
-    assert.equal(remote.playCalls, undefined, "mobile video tap does not start remote playback");
-    assert.equal(remote.pauseCalls, undefined, "mobile video tap does not pause remote playback");
-    castPlayer.context.window.MediaViewerPlayer.dispose();
-
-    const disposed = createPlayer(async () => media(), {
-        testMediaFetch: true,
-        touchControls: true,
-    });
-    disposed.video.dispatch("click");
-    disposed.context.window.MediaViewerPlayer.dispose();
-    disposed.advanceTimeouts(3000);
-    assert.equal(disposed.card.classList.contains("b2-mobile-controls-visible"), false, "dispose clears mobile reveal state and timer");
 });
 
-test("mobile Cast control floats at video top-right and returns to desktop options", async () => {
-    const pipWindow = {
-        document: Object.assign(createNode("document"), { documentElement: createNode("html"), body: createNode("body"), head: createNode("head"), createElement(tag) { return createNode(tag); } }),
-        listeners: {}, addEventListener(type, fn) { this.listeners[type] = fn; }, close() {},
-    };
-    const mobile = createPlayer(async () => media(), {
-        testMediaFetch: true,
-        touchControls: true,
-        documentPictureInPicture: { requestWindow: () => Promise.resolve(pipWindow) },
-    });
-    const castButton = mobile.elements["cast-video"];
-    assert.equal(castButton.parentNode, mobile.frame, "same Cast button moves into video frame on mobile");
-    mobile.video.dispatch("click");
-    mobile.advanceTimeouts(2999);
-    castButton.dispatch("click");
-    mobile.advanceTimeouts(2999);
-    assert.equal(mobile.card.classList.contains("b2-mobile-controls-visible"), true, "Cast interaction restarts the reveal timer");
-    mobile.advanceTimeouts(1);
-    assert.equal(mobile.card.classList.contains("b2-mobile-controls-visible"), false);
-    await mobile.elements["picture-in-picture"].click();
-    assert.equal(castButton.parentNode, mobile.frame, "PiP keeps the button outside PiP controls");
-    mobile.context.window.MediaViewerPlayer.dispose();
-    assert.equal(castButton.parentNode, mobile.optionControls, "dispose restores original Cast position");
-
-    const hybrid = createPlayer(async () => media(), { testMediaFetch: true });
-    const hybridCast = hybrid.elements["cast-video"];
-    assert.equal(hybridCast.parentNode, hybrid.optionControls, "desktop starts with Cast in the options row");
-    hybrid.video.dispatch("pointerdown", { pointerType: "touch" });
-    assert.equal(hybridCast.parentNode, hybrid.frame, "actual touch adopts mobile placement");
-    hybrid.video.dispatch("pointerdown", { pointerType: "mouse" });
-    assert.equal(hybridCast.parentNode, hybrid.optionControls, "mouse restores desktop placement");
-    hybrid.context.window.MediaViewerPlayer.dispose();
+test("native mode allows browser controls and hides the custom toolbar", () => {
+    assert.match(styles, /\.b2-player-card\.b2-native-mobile-controls \.b2-player-tools\s*\{[^}]*display:\s*none/);
+    assert.match(styles, /\.b2-player-card\.b2-native-mobile-controls \.b2-player-status\s*\{[^}]*pointer-events:\s*none/);
+    assert.match(styles, /\.b2-player-card\.b2-native-mobile-controls \.b2-video-frame video::-webkit-media-text-track-container\s*\{[^}]*transform:\s*none !important/);
 });
 
-test("touch video events on fine-pointer devices reveal controls without toggling playback", async () => {
-    const player = createPlayer(async () => media(), { testMediaFetch: true });
+test("fine-pointer touch switches to native controls and mouse restores custom controls", async () => {
+    const player = createPlayer(async () => media(), {
+        testMediaFetch: true,
+        controlslist: "noremoteplayback nodownload",
+    });
     await tick();
     player.video.dispatch("loadedmetadata");
     await tick();
     player.video.dispatch("pointerdown", { pointerType: "touch" });
     player.video.dispatch("click", { pointerType: "touch" });
+    assert.equal(player.video.controls, true);
+    assert.equal(player.video.getAttribute("controlslist"), "nodownload", "native mode removes only the remote-playback restriction");
     assert.equal(player.video.paused, true, "touch pointer does not start paused video");
-    assert.equal(player.card.classList.contains("b2-mobile-controls-visible"), true);
-    player.elements["play-pause"].click();
-    await tick();
-    assert.equal(player.video.paused, false, "explicit play control still starts playback");
+    assert.equal(player.card.classList.contains("b2-native-mobile-controls"), true);
+    const nativeArrow = { key: "ArrowLeft", target: player.video, prevented: false, preventDefault() { this.prevented = true; } };
+    player.documentListeners.keydown(nativeArrow);
+    assert.equal(nativeArrow.prevented, false, "native video keeps arrow-key defaults");
+    assert.equal(player.video.currentTime, 0);
+    const nativeSpace = { key: " ", target: player.video, prevented: false, preventDefault() { this.prevented = true; } };
+    player.documentListeners.keydown(nativeSpace);
+    assert.equal(nativeSpace.prevented, false, "native video keeps Space defaults");
+    player.video.dispatch("click", { sourceCapabilities: { firesTouchEvents: true } });
+    assert.equal(player.video.paused, true, "sourceCapabilities touch click stays native");
+    player.video.paused = false;
+    player.video.dispatch("play");
     player.video.dispatch("touchstart");
     player.video.dispatch("click");
     assert.equal(player.video.paused, false, "touch compatibility click does not pause playing video");
@@ -650,6 +597,9 @@ test("touch video events on fine-pointer devices reveal controls without togglin
     player.video.dispatch("click");
     assert.equal(player.video.paused, true, "cancelled touch does not swallow the next plain mouse click");
     player.video.dispatch("pointerdown", { pointerType: "mouse" });
+    assert.equal(player.video.controls, false, "mouse input restores custom controls on hybrid devices");
+    assert.equal(player.card.classList.contains("b2-native-mobile-controls"), false);
+    assert.equal(player.video.getAttribute("controlslist"), "noremoteplayback nodownload");
     player.video.dispatch("click", { pointerType: "mouse" });
     await tick();
     assert.equal(player.video.paused, false, "next genuine mouse click retains desktop playback behavior");
@@ -657,16 +607,17 @@ test("touch video events on fine-pointer devices reveal controls without togglin
 
     const reinitialized = createPlayer(async () => media(), { testMediaFetch: true });
     reinitialized.video.dispatch("pointerdown", { pointerType: "touch" });
-    assert.equal(reinitialized.card.classList.contains("b2-touch-controls"), true);
+    assert.equal(reinitialized.video.controls, true);
     reinitialized.context.window.MediaViewerPlayer.dispose();
-    assert.equal(reinitialized.card.classList.contains("b2-touch-controls"), false, "dispose clears hybrid touch mode");
-    assert.equal(reinitialized.card.classList.contains("b2-mobile-controls-visible"), false);
+    assert.equal(reinitialized.video.controls, false, "dispose restores owned native-control state");
+    assert.equal(reinitialized.card.classList.contains("b2-native-mobile-controls"), false);
+    assert.equal(reinitialized.video.getAttribute("controlslist"), "noremoteplayback");
     reinitialized.context.window.MediaViewerPlayer.init();
-    assert.equal(reinitialized.card.classList.contains("b2-touch-controls"), false, "reinit starts in desktop mode");
+    assert.equal(reinitialized.video.controls, false, "reinit starts in fine-pointer custom mode");
     reinitialized.context.window.MediaViewerPlayer.dispose();
 });
 
-test("touch video taps in Document PiP reveal controls without toggling playback", async () => {
+test("touch in Document PiP enters native mode and restoration returns to capability mode", async () => {
     const pipWindow = {
         document: Object.assign(createNode("document"), { documentElement: createNode("html"), body: createNode("body"), head: createNode("head"), createElement(tag) { return createNode(tag); } }),
         listeners: {}, addEventListener(type, fn) { this.listeners[type] = fn; }, close() {},
@@ -682,10 +633,13 @@ test("touch video taps in Document PiP reveal controls without toggling playback
     player.video.ownerDocument = pipWindow.document;
     player.video.dispatch("pointerdown", { pointerType: "touch" });
     player.video.dispatch("click", { pointerType: "touch" });
+    assert.equal(player.video.controls, true);
+    assert.equal(player.card.classList.contains("b2-native-mobile-controls"), true);
     assert.equal(player.video.paused, true, "touch tap in PiP does not start playback");
-    assert.equal(player.card.classList.contains("b2-mobile-controls-visible"), true);
     await player.elements["picture-in-picture"].click();
     player.video.ownerDocument = player.context.document;
+    assert.equal(player.video.controls, false, "fine-pointer desktop mode returns to custom controls");
+    assert.equal(player.card.classList.contains("b2-native-mobile-controls"), false);
     assert.equal(player.video.paused, true);
     player.context.window.MediaViewerPlayer.dispose();
 });
