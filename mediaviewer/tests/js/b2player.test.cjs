@@ -73,7 +73,7 @@ function createPlayer(fetcher = async () => ({ ok: true, json: async () => ({ of
     const elements = Object.fromEntries(ids.map((id) => [id, {
         id, tagName: "BUTTON", textContent: id === "cast-captions-toggle" ? "Captions: Off" : id === "play-pause" ? "Play" : id === "pip-mute" ? "Mute" : "", attributes: id === "player-status" ? { "data-loading": "true" } : id === "cast-captions-toggle" ? { "aria-pressed": "false" } : id === "play-pause" ? { "aria-label": "Play video" } : id === "cast-video" ? { "aria-label": "Choose playback device", title: "Choose playback device" } : {}, listeners: {}, hidden: false, disabled: ["cast-captions-toggle", "play-pause", "cast-video"].includes(id), style: {}, value: id === "pip-volume" ? "1" : "0", max: id === "pip-volume" ? "1" : "0",
         classes: new Set(),
-        classList: { toggle(name, enabled) { enabled ? this.owner.classes.add(name) : this.owner.classes.delete(name); } },
+        classList: { toggle(name, enabled) { enabled ? this.owner.classes.add(name) : this.owner.classes.delete(name); }, add(name) { this.owner.classes.add(name); }, remove(...names) { names.forEach((name) => this.owner.classes.delete(name)); }, contains(name) { return this.owner.classes.has(name); } },
           querySelector(selector) { return this.children?.[selector] || (selector === ".b2-control-text" ? this.children?.[".b2-control-label"]?.querySelector(selector) : null); },
          addEventListener(type, fn) { this.listeners[type] = fn; },
          removeEventListener(type, fn) { if (this.listeners[type] === fn) delete this.listeners[type]; },
@@ -500,6 +500,9 @@ test("main player exposes the shared timeline and hover timestamp", () => {
     assert.match(styles, /body:not\(\.b2-pip-document\) \.b2-player-tools \.b2-option-controls\s*\{[^}]*margin-inline-start:\s*auto/);
     assert.match(styles, /body:not\(\.b2-pip-document\) \.b2-player-tools \.b2-control-text,[\s\S]*?display:\s*none/);
     assert.match(styles, /body:not\(\.b2-pip-document\) \.b2-player-tools \.b2-control-group > button\.btn\s*\{[^}]*min-height:\s*2rem;[^}]*font-size:\s*\.8rem/);
+    assert.match(styles, /#cast-video\.b2-mobile-cast-control\s*\{[^}]*position:\s*absolute;[^}]*inset:\s*\.75rem \.75rem auto auto/);
+    assert.match(styles, /#cast-video\.b2-mobile-cast-control\s*\{[^}]*z-index:\s*4/);
+    assert.match(styles, /\.b2-pip-document #cast-video\s*\{\s*display:\s*none/);
     assert.match(styles, /@media\s*\(hover:\s*hover\) and \(pointer:\s*fine\)\s*\{[^}]*\.b2-player-card:hover \.b2-player-tools/);
     assert.match(styles, /@media\s*\(hover:\s*none\), \(pointer:\s*coarse\)\s*\{[^}]*\.b2-player-card \.b2-player-tools\s*\{[^}]*opacity:\s*0;[^}]*pointer-events:\s*none/);
     assert.match(styles, /\.b2-player-card\.b2-mobile-controls-visible \.b2-player-tools/);
@@ -590,6 +593,40 @@ test("mobile video taps reveal the overlay for three seconds without toggling pl
     disposed.context.window.MediaViewerPlayer.dispose();
     disposed.advanceTimeouts(3000);
     assert.equal(disposed.card.classList.contains("b2-mobile-controls-visible"), false, "dispose clears mobile reveal state and timer");
+});
+
+test("mobile Cast control floats at video top-right and returns to desktop options", async () => {
+    const pipWindow = {
+        document: Object.assign(createNode("document"), { documentElement: createNode("html"), body: createNode("body"), head: createNode("head"), createElement(tag) { return createNode(tag); } }),
+        listeners: {}, addEventListener(type, fn) { this.listeners[type] = fn; }, close() {},
+    };
+    const mobile = createPlayer(async () => media(), {
+        testMediaFetch: true,
+        touchControls: true,
+        documentPictureInPicture: { requestWindow: () => Promise.resolve(pipWindow) },
+    });
+    const castButton = mobile.elements["cast-video"];
+    assert.equal(castButton.parentNode, mobile.frame, "same Cast button moves into video frame on mobile");
+    mobile.video.dispatch("click");
+    mobile.advanceTimeouts(2999);
+    castButton.dispatch("click");
+    mobile.advanceTimeouts(2999);
+    assert.equal(mobile.card.classList.contains("b2-mobile-controls-visible"), true, "Cast interaction restarts the reveal timer");
+    mobile.advanceTimeouts(1);
+    assert.equal(mobile.card.classList.contains("b2-mobile-controls-visible"), false);
+    await mobile.elements["picture-in-picture"].click();
+    assert.equal(castButton.parentNode, mobile.frame, "PiP keeps the button outside PiP controls");
+    mobile.context.window.MediaViewerPlayer.dispose();
+    assert.equal(castButton.parentNode, mobile.optionControls, "dispose restores original Cast position");
+
+    const hybrid = createPlayer(async () => media(), { testMediaFetch: true });
+    const hybridCast = hybrid.elements["cast-video"];
+    assert.equal(hybridCast.parentNode, hybrid.optionControls, "desktop starts with Cast in the options row");
+    hybrid.video.dispatch("pointerdown", { pointerType: "touch" });
+    assert.equal(hybridCast.parentNode, hybrid.frame, "actual touch adopts mobile placement");
+    hybrid.video.dispatch("pointerdown", { pointerType: "mouse" });
+    assert.equal(hybridCast.parentNode, hybrid.optionControls, "mouse restores desktop placement");
+    hybrid.context.window.MediaViewerPlayer.dispose();
 });
 
 test("touch video events on fine-pointer devices reveal controls without toggling playback", async () => {
