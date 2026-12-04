@@ -87,6 +87,11 @@ body.b2-pip-document {
     pointer-events: auto;
 }
 
+.b2-pip-document .b2-player-card-pip.b2-controls-idle .b2-player-tools:not(:has(:focus-visible)) {
+    opacity: 0;
+    pointer-events: none;
+}
+
 /* Keep native captions clear of the PiP timeline and its hover timestamp. */
 .b2-pip-document:hover video::-webkit-media-text-track-container,
 .b2-pip-document:has(.b2-player-tools :focus-visible) video::-webkit-media-text-track-container {
@@ -402,6 +407,17 @@ body:not(.b2-pip-document) .b2-player-tools .b2-pip-timeline {
 body:not(.b2-pip-document) .b2-player-tools:has(:focus-visible) {
     opacity: 1;
     pointer-events: auto;
+}
+
+body:not(.b2-pip-document) .b2-player-card.b2-controls-idle .b2-player-tools:not(:has(:focus-visible)) {
+    opacity: 0;
+    pointer-events: none;
+}
+
+.b2-player-card:not(.b2-native-mobile-controls).b2-controls-idle:not(:has(.b2-player-tools :focus-visible)),
+.b2-player-card:not(.b2-native-mobile-controls).b2-controls-idle:not(:has(.b2-player-tools :focus-visible)) .b2-video-frame,
+.b2-player-card:not(.b2-native-mobile-controls).b2-controls-idle:not(:has(.b2-player-tools :focus-visible)) .b2-video-frame video {
+    cursor: none;
 }
 
 @media (hover: hover) and (pointer: fine) {

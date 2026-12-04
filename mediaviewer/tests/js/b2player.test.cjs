@@ -470,6 +470,31 @@ const ok = (body = {}) => ({ ok: true, json: async () => body });
 const media = (body = {}) => ok({ source_url: "https://bucket.example/video.mp4", subtitle_urls: [], ...body });
 const requestBody = (request) => Object.fromEntries(new URLSearchParams(request.options.body || ""));
 
+test("mouse inactivity hides controls after three seconds and movement restarts the timer", async () => {
+    const player = createPlayer(async () => media(), { testMediaFetch: true });
+    const idle = () => player.card.classList.contains("b2-controls-idle");
+    assert.equal(idle(), false);
+    player.advanceTimeouts(2999);
+    assert.equal(idle(), false);
+    player.advanceTimeouts(1);
+    assert.equal(idle(), true);
+    player.card.dispatch("pointermove", { pointerType: "mouse" });
+    assert.equal(idle(), false);
+    player.advanceTimeouts(2999);
+    assert.equal(idle(), false);
+    player.advanceTimeouts(1);
+    assert.equal(idle(), true, "stationary hover does not keep controls visible");
+    player.card.dispatch("pointermove", { pointerType: "touch" });
+    assert.equal(idle(), true, "touch movement does not switch custom controls");
+    player.context.window.MediaViewerPlayer.dispose();
+    assert.equal(player.card.listeners.pointermove, undefined);
+    assert.equal(player.card.listeners.pointerdown, undefined);
+    assert.match(styles, /\.b2-player-card\.b2-controls-idle \.b2-player-tools/);
+    assert.match(styles, /b2-controls-idle[\s\S]*:has\(:focus-visible\)/);
+    assert.match(styles, /\.b2-player-card:not\(\.b2-native-mobile-controls\)\.b2-controls-idle:not\(:has\(\.b2-player-tools :focus-visible\)\)[\s\S]*cursor:\s*none/);
+    assert.match(styles, /\.b2-player-card:not\(\.b2-native-mobile-controls\)\.b2-controls-idle:not\(:has\(\.b2-player-tools :focus-visible\)\) \.b2-video-frame video\s*\{\s*cursor:\s*none/);
+});
+
 test("loading status has a reduced-motion-aware CSS animation", () => {
     assert.match(styles, /\.b2-player-status\[data-loading\s*=\s*"true"\]/);
     assert.match(styles, /@media\s*\(prefers-reduced-motion:\s*no-preference\)/);
