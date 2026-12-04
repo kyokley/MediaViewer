@@ -93,8 +93,8 @@ body.b2-pip-document {
 }
 
 /* Keep native captions clear of the PiP timeline and its hover timestamp. */
-.b2-pip-document:hover video::-webkit-media-text-track-container,
-.b2-pip-document:has(.b2-player-tools :focus-visible) video::-webkit-media-text-track-container {
+.b2-pip-document .b2-player-card-pip:not(.b2-controls-idle):hover video::-webkit-media-text-track-container,
+.b2-pip-document .b2-player-card-pip:has(.b2-player-tools :focus-visible) video::-webkit-media-text-track-container {
     transform: translateY(-6.25rem);
 }
 
@@ -426,7 +426,7 @@ body:not(.b2-pip-document) .b2-player-card.b2-controls-idle .b2-player-tools:not
         pointer-events: auto;
     }
 
-    body:not(.b2-pip-document) .b2-player-card:hover .b2-video-frame video::-webkit-media-text-track-container {
+    body:not(.b2-pip-document) .b2-player-card:not(.b2-controls-idle):hover .b2-video-frame video::-webkit-media-text-track-container {
         transform: translateY(-8rem);
     }
 }
@@ -470,10 +470,6 @@ body:not(.b2-pip-document) .b2-player-card.b2-controls-idle .b2-player-tools:not
 }
 
 .b2-player-card:fullscreen .b2-video-frame video { object-fit: contain; }
-.b2-player-card:fullscreen .b2-video-frame video::-webkit-media-text-track-container {
-    transform: translateY(-2.5rem);
-}
-
 .b2-player-card:fullscreen .b2-player-tools {
     max-width: 100%;
     max-height: 30vh;

@@ -537,7 +537,7 @@ test("main player exposes the shared timeline and hover timestamp", () => {
     assert.match(styles, /body:not\(\.b2-pip-document\) \.b2-player-tools \.b2-pip-timeline\s*\{[^}]*order:\s*-1/);
     assert.match(styles, /body:not\(\.b2-pip-document\) \.b2-pip-timeline\s*\{[^}]*position:\s*relative/);
     assert.match(styles, /body:not\(\.b2-pip-document\) \.b2-player-tools\s*\{[^}]*max-height:\s*100%;[^}]*overflow:\s*auto/);
-    assert.match(styles, /@media\s*\(hover:\s*hover\) and \(pointer:\s*fine\)[\s\S]*?\.b2-player-card:hover \.b2-video-frame video::-webkit-media-text-track-container/);
+    assert.match(styles, /@media\s*\(hover:\s*hover\) and \(pointer:\s*fine\)[\s\S]*?\.b2-player-card:not\(\.b2-controls-idle\):hover \.b2-video-frame video::-webkit-media-text-track-container/);
     assert.doesNotMatch(styles, /body:not\(\.b2-pip-document\) \.b2-video-frame\s*\{\s*margin-bottom/);
     assert.match(styles, /body:not\(\.b2-pip-document\) \.b2-player-status\s*\{\s*inset:\s*1rem 0 auto/);
     assert.match(styles, /\.b2-player-card:fullscreen \.b2-player-tools\s*\{[^}]*padding:\s*2\.75rem \.65rem \.65rem/);
@@ -1076,8 +1076,11 @@ test("Chromecast timeline stays unavailable for unsupported or mismatched remote
 });
 
 test("Document Picture-in-Picture lifts native captions whenever overlay controls are visible", () => {
-    assert.match(styles, /\.b2-pip-document:hover video::-webkit-media-text-track-container,\s*\.b2-pip-document:has\(\.b2-player-tools :focus-visible\) video::-webkit-media-text-track-container\s*\{[^}]*transform:\s*translateY\(-6\.25rem\)/);
+    assert.match(styles, /\.b2-pip-document \.b2-player-card-pip:not\(\.b2-controls-idle\):hover video::-webkit-media-text-track-container,\s*\.b2-pip-document \.b2-player-card-pip:has\(\.b2-player-tools :focus-visible\) video::-webkit-media-text-track-container\s*\{[^}]*transform:\s*translateY\(-6\.25rem\)/);
     assert.match(styles, /@media\s*\(hover:\s*none\)\s*\{[^}]*\}[^}]*\.b2-pip-document video::-webkit-media-text-track-container\s*\{[^}]*transform:\s*translateY\(-6\.25rem\)/);
+    assert.match(styles, /\.b2-player-card:not\(\.b2-controls-idle\):hover \.b2-video-frame video::-webkit-media-text-track-container/);
+    assert.doesNotMatch(styles, /\.b2-player-card:fullscreen \.b2-video-frame video::-webkit-media-text-track-container\s*\{[^}]*transform:/);
+    assert.match(styles, /\.b2-player-card:has\(\.b2-player-tools :focus-visible\) \.b2-video-frame video::-webkit-media-text-track-container\s*\{[^}]*transform:\s*translateY\(-8rem\)/);
 });
 
 test("Document Picture-in-Picture moves the existing player and restores it on close or pagehide", async () => {
