@@ -337,6 +337,28 @@
     syncFullscreen();
     listen(pipButton, "click", enterPip);
     const alive = () => !disposed;
+    let controlsIdleTimer = null;
+    const clearControlsIdleTimer = () => {
+      if (controlsIdleTimer !== null) clearTimeout(controlsIdleTimer);
+      controlsIdleTimer = null;
+    };
+    const revealControls = () => {
+      clearControlsIdleTimer();
+      playerCard?.classList.remove("b2-controls-idle");
+      if (!alive() || mobileControls || !playerCard) return;
+      controlsIdleTimer = setTimeout(() => {
+        controlsIdleTimer = null;
+        if (alive()) playerCard.classList.add("b2-controls-idle");
+      }, 3000);
+    };
+    if (!mobileControls && playerCard) {
+      const onMouseActivity = (event) => {
+        if (event.pointerType === "mouse") revealControls();
+      };
+      listen(playerCard, "pointermove", onMouseActivity);
+      listen(playerCard, "pointerdown", onMouseActivity);
+      revealControls();
+    }
     let statusFadeTimer = null;
     let statusClearTimer = null;
     const clearStatusFadeTimers = () => {
@@ -2014,6 +2036,8 @@
       }
       flushOnExit();
       disposed = true;
+      clearControlsIdleTimer();
+      playerCard?.classList.remove("b2-controls-idle");
       restoreOwnedPlayerState();
       clearStatusFadeTimers();
       statusObserver.disconnect();
