@@ -377,32 +377,6 @@ function openDownloadWindow(id, obj_type) {
   });
 }
 
-function prepareAjaxWaiterStatus($, is_staffer) {
-  $.ajax({
-    url: "/mediaviewer/ajaxwaiterstatus/",
-    type: "POST",
-    dataType: "json",
-    data: {
-      csrfmiddlewaretoken: csrf_token,
-    },
-    success: function (json) {
-      var statusLabel = document.getElementById("waiter-status");
-      if (json.status === true) {
-        statusLabel.className = "badge text-bg-success";
-        statusLabel.innerText = "Connected";
-      } else {
-        statusLabel.className = "badge text-bg-danger";
-        if (is_staffer === "false") {
-          statusLabel.innerText = "Disconnected";
-        } else {
-          statusLabel.innerText = json.failureReason;
-        }
-      }
-    },
-    error: function (xhr, errmsg, err) {},
-  });
-}
-
 function callAjaxVote(name) {
   jQuery.ajax({
     url: "/mediaviewer/ajaxvote/",

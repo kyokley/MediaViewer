@@ -189,8 +189,6 @@
                 jQuery('#dark_theme_option').prop('checked', 'checked');
             {% endif %}
 
-            prepareAjaxWaiterStatus($, '{{ is_staff }}');
-
             {% if display_missing_email_modal %}
                 jQuery('#missingEmailModal').modal('show');
             {% endif %}

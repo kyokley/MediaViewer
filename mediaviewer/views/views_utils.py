@@ -2,7 +2,6 @@ from mediaviewer.models import Collection, Genre
 from mediaviewer.models.donation_site import DonationSite
 from mediaviewer.models.message import LAST_WATCHED, REGULAR, Message
 from mediaviewer.models.usersettings import FILENAME_SORT, UserSettings
-from mediaviewer.models.waiterstatus import WaiterStatus
 
 
 def setSiteWideContext(context, request, includeMessages=False):
@@ -49,11 +48,3 @@ def setSiteWideContext(context, request, includeMessages=False):
     else:
         context["donation_site_name"] = ""
         context["donation_site_url"] = ""
-
-    getLastWaiterStatus(context)
-
-
-def getLastWaiterStatus(context):
-    lastStatus = WaiterStatus.getLastStatus()
-    context["waiterstatus"] = lastStatus and lastStatus.status or False
-    context["waiterfailurereason"] = lastStatus and lastStatus.failureReason or ""

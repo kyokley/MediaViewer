@@ -18,7 +18,6 @@ from mediaviewer.views import (
     signin,
     signout,
     tv,
-    waiterstatus,
 )
 from mediaviewer.views import player
 
@@ -77,9 +76,6 @@ urlpatterns = [
     re_path(r"^ajaxgiveup/", requests.ajaxgiveup, name="ajaxgiveup"),
     re_path(
         r"^ajaxdownloadbutton/", detail.ajaxdownloadbutton, name="ajaxdownloadbutton"
-    ),
-    re_path(
-        r"^ajaxwaiterstatus/", waiterstatus.ajaxwaiterstatus, name="ajaxwaiterstatus"
     ),
     re_path(r"^ajaxclosemessage/", messaging.ajaxclosemessage, name="ajaxclosemessage"),
     re_path(r"^ajaxreport/", ajax.ajaxreport, name="ajaxreport"),
