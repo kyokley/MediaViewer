@@ -98,9 +98,8 @@ must be a regular B2 application key, not the master key, and must have
 remain separate and unchanged.
 
 The bucket's **S3 CORS rules** must permit `GET` from the deployed player origins
-and allow the `Range` request header. Include any MediaWaiter playback origin
-that uses the signed URLs. Native-only download CORS rules do not authorize
-S3 requests. Preserve existing rules when updating bucket configuration; the
+and allow the `Range` request header. Native-only download CORS rules do not
+authorize S3 requests. Preserve existing rules when updating bucket configuration; the
 application does not change CORS settings automatically.
 
 `B2_PRESIGNED_URL_EXPIRY` still controls URL lifetime in seconds, defaulting to
@@ -131,49 +130,25 @@ prevent deletion. Cleanup runs synchronously after commit. Failures are logged
 without undoing the database deletion, and there is no automatic retry; failed
 objects require manual cleanup using the bucket and key in the log.
 
-## File-by-file migration from MediaWaiter
+## B2-only playback
 
-MediaWaiter's `migrate_to_b2.py` requires the staff-only file-migration API.
-Deploy this backend and apply database migrations, including
-`0075_mediapath_migration_source`, before running the client. Configure
-`B2_BUCKET_NAME` and `B2_NAME_PREFIX` on MediaViewer; clients must use the returned
-bucket and upload prefix unchanged.
+Playback and download links require B2-backed media. Catalog records with local
+paths remain available for history and metadata, but cannot issue playback URLs.
+The retired streaming service's authentication backend, health checks, UI status,
+and management commands are no longer used.
 
-The file-level actions are under `/mediaviewer/api/migrations/`:
+Remove obsolete streaming-service environment overrides and scheduled commands
+from deployment configuration. Existing service-account passwords and API tokens
+are not revoked automatically; audit and revoke unused credentials separately.
 
-- `GET file-candidates/`: cursor-paginated local TV episode and current movie
-  candidates with signed source snapshots. `limit` counts videos; each page
-  includes `version`, `candidates`, and `next_cursor` (null on the final page).
-- `POST {source_pk}/prepare-file/`: validates the source snapshot and complete
-  video/subtitle manifest, reserves a TV destination when needed, and returns a
-  signed publication token, destination ID, bucket, and upload prefix.
-- `POST {source_pk}/publish-file/`: consumes that token after successful uploads,
-  publishes atomically, and accepts an exact replay after a lost response.
+Apply `0081_retire_streaming_status` during deployment. It retires the old status
+model from application state without dropping its database table or status rows.
+Applied migration files retain historical names so existing databases and fresh
+installations share the same migration history. No media, viewing history, or
+catalog data is deleted by this retirement.
 
-Check `python manage.py show_urls` in the deployed runtime for all three actions.
-The older whole-path `candidates/` and `publish/` actions remain available but are
-not interchangeable with this protocol.
-
-The file-level actions do not acquire or check the legacy `run/` ownership lock,
-even if that lock is held. Deploy this backend before the lock-free MediaWaiter
-client. Requests still require a valid `run_id`; signed preparation tokens remain
-bound to that run ID, authenticated staff account, and source route. Transactional
-source/target row locks and signed snapshot checks remain in place.
-The legacy whole-path API and its `run/` lock are unchanged.
-Run only one migration client at a time and pause ordinary writers externally,
-including MediaConverter, scrubbing, and other API writes.
-The API trusts the authorized client's upload manifest and does not contact B2
-to verify object contents. MediaWaiter verifies uploads before publication and
-deletes local sources only after confirmed publication and source checks. It has
-no persistent journal or automatic crash recovery; keep ordinary writers paused
-while investigating failures and inspect publication before cleanup.
-
-TV preparation creates an unattached B2 MediaPath reservation. Publication
-attaches it to the series and moves only the selected existing MediaFile, keeping
-its ID and episode metadata. Unselected siblings remain local; later episodes
-reuse the reservation. Movies publish their existing MediaPath in place.
-Preparation alone does not change playback. Interrupted preparations can leave
-unused reservations; those reservations do not represent published videos.
+The staff-only migration APIs and their stored state remain available with
+ordinary staff authentication. Their retirement is separate from playback.
 
 ## Duplicate local episode cleanup
 
