@@ -6,7 +6,7 @@ from mock import call
 from mediaviewer.models import Collection
 from mediaviewer.models.message import Message
 from mediaviewer.models.usersettings import FILENAME_SORT
-from mediaviewer.views.views_utils import getLastWaiterStatus, setSiteWideContext
+from mediaviewer.views.views_utils import setSiteWideContext
 
 
 @pytest.mark.django_db
@@ -21,10 +21,6 @@ class TestSetSiteWideContext:
 
         self.mock_getMessagesForUser = mocker.patch(
             "mediaviewer.views.views_utils.Message.getMessagesForUser"
-        )
-
-        self.mock_getLastWaiterStatus = mocker.patch(
-            "mediaviewer.views.views_utils.getLastWaiterStatus"
         )
 
         self.mock_get_movie_genres = mocker.patch(
@@ -59,9 +55,9 @@ class TestSetSiteWideContext:
             "is_staff": "true",
             "donation_site_name": "",
             "donation_site_url": "",
-            "theme": mock.ANY,
+            "theme": self.request.session.get.return_value,
         }
-        self.mock_getLastWaiterStatus.assert_called_once_with(expected)
+        assert context == expected
         assert not self.mock_getMessagesForUser.called
         assert not self.mock_add_message.called
 
@@ -77,9 +73,9 @@ class TestSetSiteWideContext:
             "is_staff": "false",
             "donation_site_name": "",
             "donation_site_url": "",
-            "theme": mock.ANY,
+            "theme": self.request.session.get.return_value,
         }
-        self.mock_getLastWaiterStatus.assert_called_once_with(expected)
+        assert context == expected
         assert not self.mock_getMessagesForUser.called
         assert not self.mock_add_message.called
 
@@ -103,7 +99,7 @@ class TestSetSiteWideContext:
             "donation_site_name": "",
             "donation_site_url": "",
         }
-        self.mock_getLastWaiterStatus.assert_called_once_with(expected)
+        assert context == expected
         assert not self.mock_getMessagesForUser.called
         assert not self.mock_add_message.called
 
@@ -127,7 +123,7 @@ class TestSetSiteWideContext:
             "theme": "dark",
             "collections": list(Collection.objects.order_by("name")),
         }
-        self.mock_getLastWaiterStatus.assert_called_once_with(expected)
+        assert context == expected
         self.mock_add_message.assert_has_calls(
             [
                 call(
@@ -144,23 +140,3 @@ class TestSetSiteWideContext:
                 ),
             ]
         )
-
-
-class TestGetLastWaiterStatus:
-    @pytest.fixture(autouse=True)
-    def setUp(self, mocker):
-        self.mock_WaiterStatus = mocker.patch(
-            "mediaviewer.views.views_utils.WaiterStatus"
-        )
-
-    def test_getLastWaiterStatus(self):
-        context = {}
-        mock_lastStatus = mock.MagicMock()
-        mock_lastStatus.status = True
-        mock_lastStatus.failureReason = "test"
-        self.mock_WaiterStatus.getLastStatus.return_value = mock_lastStatus
-
-        getLastWaiterStatus(context)
-
-        assert context["waiterstatus"]
-        assert "test" == context["waiterfailurereason"]

@@ -22,5 +22,4 @@ from .tv import TV
 from .tvdbconfiguration import TVDBConfiguration
 from .usersettings import BadEmail, ImproperLogin, UserSettings
 from .videoprogress import VideoProgress
-from .waiterstatus import WaiterStatus
 from .writer import Writer

@@ -47,7 +47,6 @@
             {% endif %}
             prepareDataTable($, sortOrder, '{{ table_data_page }}', '{{ table_data_filter_id }}');
 
-            prepareAjaxWaiterStatus($, '{{ is_staff }}');
             scrollSetup();
 
             $(".truncated-text").shorten({"showChars": 1000});
