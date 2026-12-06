@@ -3,10 +3,12 @@ from rest_framework import viewsets
 from rest_framework import serializers
 
 from rest_framework.response import Response
+from rest_framework.exceptions import NotFound
 from mediaviewer.models import MediaFile, Movie
 from mediaviewer.models.downloadtoken import DownloadToken
 from mediaviewer.api.permissions import IsStaffReadOnlyOrCheckAPIKey, IsStaffOrReadOnly
 from mediaviewer.api.serializers import MediaFileSerializer, MCPMediaFileSerializer
+from mediaviewer.views.b2player_utils import b2_media_path, has_b2_source
 
 
 class MediaFileViewSet(viewsets.ModelViewSet):
@@ -21,6 +23,9 @@ class MCPMediaFileAutoplayViewSet(viewsets.ViewSet):
     def retrieve(self, request, pk=None):
         user = request.user
         mf = get_object_or_404(MediaFile, pk=pk)
+        media_path = b2_media_path(mf)
+        if not media_path or not media_path.path or not has_b2_source(mf, media_path):
+            raise NotFound("Media is not playable")
         dt = DownloadToken.objects.from_media_file(user, mf, is_mcp=True)
 
         downloadlink = mf.autoplayDownloadLink(dt.guid)
@@ -33,6 +38,13 @@ class MCPMovieAutoplayViewSet(viewsets.ViewSet):
     def retrieve(self, request, pk=None):
         user = request.user
         movie = get_object_or_404(Movie, pk=pk)
+        media_path = b2_media_path(movie)
+        if (
+            not media_path
+            or not media_path.path
+            or not has_b2_source(movie, media_path)
+        ):
+            raise NotFound("Media is not playable")
         dt = DownloadToken.objects.from_movie(user, movie, is_mcp=True)
 
         downloadlink = movie.downloadLink(dt.guid)

@@ -11,9 +11,7 @@ def test_tv_episode_report_button_uses_media_file_type(
     media_file = create_tv_media_file()
     user = create_user()
 
-    payload = media_file.ajax_row_payload(
-        can_download=False, waiterstatus=False, user=user
-    )
+    payload = media_file.ajax_row_payload(can_download=False, user=user)
 
     assert f"reportButtonClick('{media_file.id}', 'media_file')" in payload[4]
 

@@ -17,7 +17,6 @@ from mediaviewer.models.downloadtoken import DownloadToken
 from mediaviewer.models.genre import Genre
 from mediaviewer.models.message import Message
 from mediaviewer.models.videoprogress import VideoProgress
-from mediaviewer.models.waiterstatus import WaiterStatus
 from mediaviewer.utils import logAccessInfo
 
 REWIND_THRESHOLD = 10  # in minutes
@@ -125,9 +124,6 @@ def _ajax_movie_rows(request, qs):
     settings = user.settings()
     can_download = settings.can_download
 
-    lastStatus = WaiterStatus.getLastStatus()
-    waiterstatus = lastStatus.status if lastStatus else False
-
     request_params = dict(request.GET)
     offset = int(request_params["start"][0])
     length = int(request_params["length"][0])
@@ -152,13 +148,7 @@ def _ajax_movie_rows(request, qs):
 
     file_data = []
     for file in files:
-        file_data.append(
-            file.ajax_row_payload(
-                can_download,
-                waiterstatus,
-                user,
-            )
-        )
+        file_data.append(file.ajax_row_payload(can_download, user))
 
     payload = {
         "draw": draw,
@@ -177,9 +167,6 @@ def _ajax_media_file_rows(request, qs):
 
     settings = user.settings()
     can_download = settings.can_download
-
-    lastStatus = WaiterStatus.getLastStatus()
-    waiterstatus = lastStatus.status if lastStatus else False
 
     request_params = dict(request.GET)
     offset = int(request_params["start"][0])
@@ -206,7 +193,7 @@ def _ajax_media_file_rows(request, qs):
 
     mf_data = []
     for mf in mfs:
-        mf_data.append(mf.ajax_row_payload(can_download, waiterstatus, user))
+        mf_data.append(mf.ajax_row_payload(can_download, user))
 
     payload = {
         "draw": draw,

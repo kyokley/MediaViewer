@@ -609,7 +609,7 @@ def test_b2_ajax_button_checks_permission_before_token_or_presign(
 
 
 @pytest.mark.django_db
-def test_b2_ajax_button_returns_player_route_and_local_stays_waiter(
+def test_ajax_button_returns_player_route_and_rejects_non_b2_before_token(
     client, create_user, create_tv_media_file, mocker
 ):
     mocker.patch("mediaviewer.models.media.Media._populate_poster")
@@ -630,7 +630,8 @@ def test_b2_ajax_button_returns_player_route_and_local_stays_waiter(
     local_response = client.post(
         reverse("mediaviewer:ajaxdownloadbutton"), {"mf_id": local_file.pk}
     )
-    assert "waiter" in local_response.json()["downloadLink"]
+    assert local_response.status_code == 404
+    assert not DownloadToken.objects.filter(media_file=local_file).exists()
 
 
 @pytest.mark.django_db
@@ -788,7 +789,7 @@ def test_movie_backed_mediafile_uses_movie_detail_route_and_movie_context(
 
 
 @pytest.mark.django_db
-def test_b2_autoplay_uses_internal_player_but_local_keeps_waiter(
+def test_autoplay_uses_internal_player_and_rejects_non_b2_before_token(
     client, create_user, create_tv_media_file, mocker
 ):
     mocker.patch("mediaviewer.models.media.Media._populate_poster")
@@ -808,12 +809,13 @@ def test_b2_autoplay_uses_internal_player_but_local_keeps_waiter(
     token = DownloadToken.objects.get_by_guid(b2_response.url.rsplit("/", 2)[-2])
     assert token is not None
     assert b2_response.url == reverse("mediaviewer:b2player", args=(token.guid,))
-    assert "waiter" in local_response.url
+    assert local_response.status_code == 404
+    assert not DownloadToken.objects.filter(media_file=local_file).exists()
 
 
 @pytest.mark.django_db
 @pytest.mark.parametrize("is_movie", (True, False))
-def test_b2_listing_open_does_not_depend_on_waiter_status(
+def test_b2_listing_has_open_control(
     create_user,
     create_movie,
     create_tv_media_file,
@@ -826,23 +828,23 @@ def test_b2_listing_open_does_not_depend_on_waiter_status(
     media_path = obj.media_path
     _set_b2(media_path, "archive/", obj.name if is_movie else obj.filename)
 
-    payload = obj.ajax_row_payload(can_download=True, waiterstatus=False, user=user)
+    payload = obj.ajax_row_payload(can_download=True, user=user)
 
     assert "Open" in payload[2]
 
 
 @pytest.mark.django_db
 @pytest.mark.parametrize("is_movie", (True, False))
-def test_local_listing_open_still_requires_waiter_status(
+def test_non_b2_listing_has_no_open_control(
     create_user, create_movie, create_tv_media_file, is_movie, mocker
 ):
     mocker.patch("mediaviewer.models.media.Media._populate_poster")
     user = create_user()
     obj = create_movie() if is_movie else create_tv_media_file()
 
-    payload = obj.ajax_row_payload(can_download=True, waiterstatus=False, user=user)
+    payload = obj.ajax_row_payload(can_download=True, user=user)
 
-    assert payload[2] == "Alfred is down"
+    assert payload[2] == ""
 
 
 @pytest.mark.django_db
@@ -952,7 +954,7 @@ def test_b2_player_captions_requires_csrf(create_user, create_tv_media_file, moc
 @pytest.mark.django_db
 @pytest.mark.parametrize("can_download", (True, False))
 @pytest.mark.parametrize("is_movie", (True, False))
-def test_b2_detail_context_supports_player_gate_without_waiter(
+def test_b2_detail_context_supports_player_permission_gate(
     client,
     create_user,
     create_movie,

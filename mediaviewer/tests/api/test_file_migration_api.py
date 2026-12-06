@@ -241,7 +241,10 @@ def test_tv_file_prepare_publish_moves_only_selected_child_and_replays(
         MediaPath, "b2_uuid_presigned_url", return_value="b2-presigned-token"
     )
     assert first.downloadLink("episode-guid") == "b2-presigned-token"
-    assert sibling.downloadLink("episode-guid") != "b2-presigned-token"
+    with pytest.raises(
+        ValueError, match="Cannot create a download link for non-B2 media"
+    ):
+        sibling.downloadLink("episode-guid")
     first_prepared = prepared.json()
     settings.B2_BUCKET_NAME = "changed-bucket"
     second_file = {

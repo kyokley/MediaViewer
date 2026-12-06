@@ -3,6 +3,8 @@ import uuid
 from django.urls import reverse
 from mediaviewer.models import FilenameScrapeFormat, MediaFile
 from mediaviewer.models.apikey import ApiKey
+from mediaviewer.models.downloadtoken import DownloadToken
+from mediaviewer.api.serializers import DownloadTokenSerializer
 
 
 @pytest.mark.django_db
@@ -257,6 +259,10 @@ class TestMediaFileAutoplay:
         self.user = create_user(is_staff=True)
         self.non_staff_user = create_user(is_staff=False)
         self.mf = create_tv_media_file()
+        self.mf.media_path._path = "b2://bucket/archive/"
+        self.mf.media_path.save()
+        b2_client = mocker.patch("mediaviewer.b2.get_b2_client").return_value
+        b2_client.generate_presigned_url.return_value = "https://signed.example/video"
 
     def test_retrieve(self):
         self.client.force_login(self.user)
@@ -279,6 +285,35 @@ class TestMediaFileAutoplay:
         url = reverse("mediaviewer:api:mcp-autoplay-detail", args=[99999])
         response = self.client.get(url)
         assert response.status_code == 404
+
+    def test_non_b2_source_returns_404_without_minting_token(
+        self, create_tv_media_file
+    ):
+        local_file = create_tv_media_file()
+        self.client.force_login(self.user)
+        url = reverse("mediaviewer:api:mcp-autoplay-detail", args=[local_file.pk])
+
+        response = self.client.get(url)
+
+        assert response.status_code == 404
+        assert not DownloadToken.objects.filter(media_file=local_file).exists()
+
+    def test_legacy_non_b2_token_serializes_without_download_link(
+        self, create_tv_media_file
+    ):
+        local_file = create_tv_media_file()
+        token = DownloadToken.objects.from_media_file(self.user, local_file)
+
+        assert DownloadTokenSerializer(token).data["download_link"] is None
+
+    def test_b2_signing_value_error_is_not_suppressed(self, mocker):
+        token = DownloadToken.objects.from_media_file(self.user, self.mf)
+        mocker.patch.object(
+            self.mf, "downloadLink", side_effect=ValueError("B2 signer failed")
+        )
+
+        with pytest.raises(ValueError, match="B2 signer failed"):
+            DownloadTokenSerializer(token).data
 
 
 @pytest.mark.django_db
@@ -343,6 +378,11 @@ class TestMCPMovieAutoplay:
         self.user = create_user(is_staff=True)
         self.non_staff_user = create_user(is_staff=False)
         self.mf = create_movie_media_file()
+        self.mf.media_path._path = "b2://bucket/archive/"
+        self.mf.media_path.filename = self.mf.filename
+        self.mf.media_path.save()
+        b2_client = mocker.patch("mediaviewer.b2.get_b2_client").return_value
+        b2_client.generate_presigned_url.return_value = "https://signed.example/video"
 
     def test_retrieve(self):
         """MCP movie autoplay returns a download link."""
@@ -372,6 +412,16 @@ class TestMCPMovieAutoplay:
         response = self.client.get(url)
         assert response.status_code == 404
 
+    def test_non_b2_source_returns_404_without_minting_token(self, create_movie):
+        movie = create_movie()
+        self.client.force_login(self.user)
+        url = reverse("mediaviewer:api:mcp-movie-autoplay-detail", args=[movie.pk])
+
+        response = self.client.get(url)
+
+        assert response.status_code == 404
+        assert not DownloadToken.objects.filter(movie=movie).exists()
+
 
 @pytest.mark.django_db
 class TestAPIKeyAuthentication:
@@ -384,6 +434,10 @@ class TestAPIKeyAuthentication:
         self.staff_user = create_user(is_staff=True)
         self.non_staff_user = create_user(is_staff=False)
         self.mf = create_tv_media_file()
+        self.mf.media_path._path = "b2://bucket/archive/"
+        self.mf.media_path.save()
+        b2_client = mocker.patch("mediaviewer.b2.get_b2_client").return_value
+        b2_client.generate_presigned_url.return_value = "https://signed.example/video"
         self.url = reverse("mediaviewer:api:mcp-autoplay-detail", args=[self.mf.pk])
 
     def _create_api_key(self, user):

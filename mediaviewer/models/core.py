@@ -121,23 +121,14 @@ class ViewableObjectMixin:
                 filename, content_disposition=content_disposition
             )
 
-        if self.is_movie():
-            waiter_server = f"{conf_settings.WAITER_HEAD}{conf_settings.WAITER_IP_FORMAT_MOVIES}{guid}/"
-        else:
-            waiter_server = f"{conf_settings.WAITER_HEAD}{conf_settings.WAITER_IP_FORMAT_TVSHOWS}{guid}/"
-
-        return waiter_server
+        raise ValueError(f"Cannot create a download link for non-B2 media: {self}")
 
     def autoplayDownloadLink(self, guid):
         if self.is_movie():
             return None
 
-        media_path = self.media_path
-        if media_path and media_path.is_b2:
-            # Presigned URLs are already directly streamable
-            return self.downloadLink(guid)
-        else:
-            return f"{self.downloadLink(guid)}autoplay"
+        # Presigned URLs are already directly streamable.
+        return self.downloadLink(guid)
 
     def url(self):
         raise NotImplementedError("Method must be implemented by child classes")

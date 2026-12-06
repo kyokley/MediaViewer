@@ -16,6 +16,7 @@ from mediaviewer.models import (
     VideoProgress,
     Genre,
 )
+from mediaviewer.views.b2player_utils import b2_media_path
 
 
 class GenreSerializer(serializers.ModelSerializer):
@@ -112,6 +113,16 @@ class DownloadTokenSerializer(serializers.ModelSerializer):
         if not obj.isvalid:
             return None
         movie_or_media_file = obj.movie or obj.media_file
+        media_path = b2_media_path(movie_or_media_file)
+        source_name = (
+            movie_or_media_file.filename
+            if isinstance(movie_or_media_file, MediaFile)
+            else media_path.filename
+            if media_path
+            else None
+        )
+        if not media_path or not media_path.path or not source_name:
+            return None
         return movie_or_media_file.downloadLink(obj.guid)
 
     def get_subtitle_files(self, obj):
