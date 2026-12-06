@@ -91,19 +91,17 @@ class TestDownloadLinkB2:
         with pytest.raises(ValueError, match="no MediaPath.filename"):
             movie.downloadLink("guid")
 
-    def test_local_media_still_uses_waiter(self, create_tv_media_file):
+    def test_non_b2_media_is_unsupported(self, create_tv_media_file):
         mf = create_tv_media_file()
 
-        url = mf.downloadLink("guid")
+        with pytest.raises(ValueError, match="non-B2"):
+            mf.downloadLink("guid")
 
-        assert "waiter" in url
-
-    def test_local_movie_still_uses_waiter(self, create_movie):
+    def test_non_b2_movie_is_unsupported(self, create_movie):
         movie = create_movie()
 
-        url = movie.downloadLink("guid")
-
-        assert "waiter" in url
+        with pytest.raises(ValueError, match="non-B2"):
+            movie.downloadLink("guid")
 
 
 @pytest.mark.django_db
@@ -124,12 +122,11 @@ class TestAutoPlayDownloadLinkB2:
 
         assert url == "https://presigned/url"
 
-    def test_local_keeps_autoplay_suffix(self, create_tv_media_file):
+    def test_non_b2_autoplay_is_unsupported(self, create_tv_media_file):
         mf = create_tv_media_file()
 
-        url = mf.autoplayDownloadLink("guid")
-
-        assert url.endswith("autoplay")
+        with pytest.raises(ValueError, match="non-B2"):
+            mf.autoplayDownloadLink("guid")
 
     def test_movie_returns_none(self, create_movie):
         movie = create_movie()

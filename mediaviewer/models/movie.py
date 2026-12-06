@@ -94,7 +94,7 @@ class Movie(Media, ViewableObjectMixin):
     def last_watched_url(self):
         return f'<a href="{self.url()}">{self.full_name}</a>'
 
-    def ajax_row_payload(self, can_download, waiterstatus, user):
+    def ajax_row_payload(self, can_download, user):
         poster = self.poster
         tooltip_img = (
             f"""data-bs-content="<img class='tooltip-img' src='{poster.image.url}' />\""""
@@ -108,10 +108,10 @@ class Movie(Media, ViewableObjectMixin):
         if can_download:
             media_path = self.mediapath_set.order_by("-pk").first()
             is_b2 = bool(media_path and media_path.is_b2)
-            if waiterstatus or is_b2:
+            if is_b2:
                 link_html = f"""<center><a class='btn btn-info' name='download-btn' id={self.id} target=_blank rel="noopener noreferrer" onclick="openDownloadWindow('{self.id}', 'movie')">Open</a></center>"""
             else:
-                link_html = "Alfred is down"
+                link_html = ""
         else:
             link_html = ""
 

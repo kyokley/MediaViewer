@@ -126,18 +126,14 @@ def ajaxdownloadbutton(request):
         user_settings = user.settings()
         if is_b2 and (not user_settings or not user_settings.can_download):
             return JsonResponse({"errmsg": "Download is not permitted."}, status=403)
-        if is_b2 and (not media_path.path or not has_b2_source(obj, media_path)):
-            return HttpResponse("B2 media is not playable", status=404)
+        if not is_b2 or not media_path.path or not has_b2_source(obj, media_path):
+            return HttpResponse("Media is not playable", status=404)
         if isinstance(obj, MediaFile):
             dt = DownloadToken.objects.from_media_file(user, obj)
         else:
             dt = DownloadToken.objects.from_movie(user, obj)
 
-        downloadlink = (
-            reverse("mediaviewer:b2player", kwargs={"guid": dt.guid})
-            if is_b2
-            else obj.downloadLink(dt.guid)
-        )
+        downloadlink = reverse("mediaviewer:b2player", kwargs={"guid": dt.guid})
         response = {
             "guid": dt.guid,
             "isMovie": dt.ismovie,
@@ -156,15 +152,11 @@ def ajaxdownloadbutton(request):
 def autoplaydownloadlink(request, mf_id):
     user = request.user
     mf = get_object_or_404(MediaFile, pk=mf_id)
-    if mf.media_path and mf.media_path.is_b2:
-        user_settings = user.settings()
-        if not user_settings or not user_settings.can_download:
-            return HttpResponse(status=403)
-        if not (mf.b2_uuid or mf.filename):
-            return HttpResponse(status=404)
-        dt = DownloadToken.objects.from_media_file(user, mf)
-        return redirect(reverse("mediaviewer:b2player", kwargs={"guid": dt.guid}))
+    media_path = b2_media_path(mf)
+    user_settings = user.settings()
+    if media_path and (not user_settings or not user_settings.can_download):
+        return HttpResponse(status=403)
+    if not media_path or not media_path.path or not has_b2_source(mf, media_path):
+        return HttpResponse(status=404)
     dt = DownloadToken.objects.from_media_file(user, mf)
-
-    downloadlink = mf.autoplayDownloadLink(dt.guid)
-    return redirect(downloadlink)
+    return redirect(reverse("mediaviewer:b2player", kwargs={"guid": dt.guid}))

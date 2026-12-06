@@ -339,7 +339,7 @@ class MediaFile(TimeStampModel, ViewableObjectMixin):
         val = res and res[0] or None
         return val and (val.isdigit() and val.zfill(2) or None) or None
 
-    def ajax_row_payload(self, can_download, waiterstatus, user):
+    def ajax_row_payload(self, can_download, user):
         poster = self.poster
         tooltip_img = (
             f"""data-bs-content="<img class='tooltip-img' src='{poster.image.url}' />\""""
@@ -350,11 +350,8 @@ class MediaFile(TimeStampModel, ViewableObjectMixin):
         name_html = f'<a class="img-preview" href="{reverse("mediaviewer:tvdetail", args=(self.id,))}" data-bs-toggle="popover" data-bs-trigger="hover focus" data-bs-placement="auto" data-bs-custom-class="preview-tooltip" {tooltip_img}>{self.display_name}</a>'
         timestamp_html = f"""<center><span class="hidden_span">{self.date_created.isoformat()}</span>{self.date_created.date().strftime("%b %d, %Y")}</center>"""
 
-        if can_download:
-            if waiterstatus or self.media_path.is_b2:
-                link_html = f"""<center><a class='btn btn-info' name='download-btn' id={self.id} target=_blank rel="noopener noreferrer" onclick="openDownloadWindow('{self.id}')">Open</a></center>"""
-            else:
-                link_html = "Alfred is down"
+        if can_download and self.media_path.is_b2:
+            link_html = f"""<center><a class='btn btn-info' name='download-btn' id={self.id} target=_blank rel="noopener noreferrer" onclick="openDownloadWindow('{self.id}')">Open</a></center>"""
         else:
             link_html = ""
 

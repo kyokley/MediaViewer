@@ -196,8 +196,15 @@ class TestAjaxDownloadButton:
     def test_valid(self, use_movie):
         if use_movie:
             payload = {"movie_id": self.movie.pk}
+            media_path = self.movie.media_path
+            filename = "Movie.mkv"
         else:
             payload = {"mf_id": self.tv_mf.pk}
+            media_path = self.tv_mf.media_path
+            filename = self.tv_mf.filename
+        media_path._path = "b2://bucket/archive/"
+        media_path.filename = filename if use_movie else media_path.filename
+        media_path.save()
 
         self.client.force_login(self.user)
         resp = self.client.post(self.url, payload)
@@ -211,6 +218,25 @@ class TestAjaxDownloadButton:
         assert dt.ismovie == use_movie
         assert dt.user == self.user
         assert dt.isvalid
+
+    def test_missing_source_returns_404_without_token(self, use_movie):
+        if use_movie:
+            self.movie.media_path._path = "b2://bucket/archive/"
+            self.movie.media_path.filename = ""
+            self.movie.media_path.save()
+            payload = {"movie_id": self.movie.pk}
+        else:
+            self.tv_mf.media_path._path = "b2://bucket/archive/"
+            self.tv_mf.media_path.save()
+            self.tv_mf.filename = ""
+            self.tv_mf.save(update_fields=("filename",))
+            payload = {"mf_id": self.tv_mf.pk}
+        self.client.force_login(self.user)
+
+        resp = self.client.post(self.url, payload)
+
+        assert resp.status_code == 404
+        assert not DownloadToken.objects.filter(user=self.user).exists()
 
 
 @pytest.mark.django_db
@@ -234,8 +260,30 @@ class TestAutoPlayDownloadLink:
         assert resolve_match.url_name == "signin"
 
     def test_valid(self):
+        self.tv_mf.media_path._path = "b2://bucket/archive/"
+        self.tv_mf.media_path.save()
         self.client.force_login(self.user)
         resp = self.client.post(self.url)
 
         assert resp.status_code == 302
-        assert "waiter" in resp.url
+        assert "b2player" in resp.url
+
+    def test_non_b2_source_returns_404_without_token(self):
+        self.client.force_login(self.user)
+
+        resp = self.client.post(self.url)
+
+        assert resp.status_code == 404
+        assert not DownloadToken.objects.filter(user=self.user).exists()
+
+    def test_missing_source_returns_404_without_token(self):
+        self.tv_mf.media_path._path = "b2://bucket/archive/"
+        self.tv_mf.media_path.save()
+        self.tv_mf.filename = ""
+        self.tv_mf.save(update_fields=("filename",))
+        self.client.force_login(self.user)
+
+        resp = self.client.post(self.url)
+
+        assert resp.status_code == 404
+        assert not DownloadToken.objects.filter(user=self.user).exists()
