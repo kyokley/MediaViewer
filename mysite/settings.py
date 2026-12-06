@@ -168,7 +168,6 @@ INSTALLED_APPS = (
 
 AUTHENTICATION_BACKENDS = [
     "django.contrib.auth.backends.ModelBackend",
-    "mediaviewer.authenticators.WaiterSettingsAuthBackend",
 ]
 
 REST_FRAMEWORK = {
@@ -308,13 +307,6 @@ VIDEO_PROGRESS_HOLDING_PERIOD = 2160  # In hours
 # PassKey Settings
 PASSKEY_API_URL = os.environ.get("PASSKEY_API_URL")
 PASSKEY_API_PRIVATE_KEY = os.environ.get("PASSKEY_API_PRIVATE_KEY")
-
-# MediaWaiter Settings
-WAITER_LOGIN = "waiter"
-WAITER_PASSWORD_HASH = (
-    os.environ.get("WAITER_PASSWORD_HASH")
-    or "pbkdf2_sha256$260000$gTINkjUitLzAra3DGCJ4pK$/IzJql5fzVSV2XfINRkHpyBxIvNdjhxDyVqB3f5Lzmk="
-)
 
 SKIP_LOADING_TVDB_CONFIG = int(os.environ.get("SKIP_LOADING_TVDB_CONFIG", 0)) == 1
 
