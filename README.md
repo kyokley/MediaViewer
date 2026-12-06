@@ -141,11 +141,12 @@ Remove obsolete streaming-service environment overrides and scheduled commands
 from deployment configuration. Existing service-account passwords and API tokens
 are not revoked automatically; audit and revoke unused credentials separately.
 
-Apply `0081_retire_streaming_status` during deployment. It retires the old status
-model from application state without dropping its database table or status rows.
+Apply `0081_retire_streaming_status` during deployment. It drops the obsolete
+status table and permanently deletes its rows. Rolling back recreates an empty
+table; it does not restore status history.
 Applied migration files retain historical names so existing databases and fresh
-installations share the same migration history. No media, viewing history, or
-catalog data is deleted by this retirement.
+installations share the same migration history. Media, viewing history, and
+catalog data are not deleted by this retirement.
 
 The staff-only migration APIs and their stored state remain available with
 ordinary staff authentication. Their retirement is separate from playback.
