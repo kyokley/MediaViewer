@@ -1,9 +1,7 @@
-import uuid
 import base64
-
+import uuid
 import pytest
 from django.core import signing
-from django.contrib.auth.hashers import make_password
 from django.urls import reverse
 
 from mediaviewer.models import MediaFile, MediaPath, MigrationOwnership
@@ -42,10 +40,11 @@ def test_remaining_files_rejects_anonymous_and_nonstaff(client, create_user):
 
 
 @pytest.mark.django_db
-def test_waiter_basic_auth_backend_can_access_remaining_files(client, settings):
-    settings.WAITER_LOGIN = "waiter"
-    settings.WAITER_PASSWORD_HASH = make_password("test-secret")
-    credentials = base64.b64encode(b"waiter:test-secret").decode("ascii")
+def test_staff_basic_auth_can_access_remaining_files(client, create_user):
+    user = create_user(username="migration-staff", is_staff=True)
+    user.set_password("test-secret")
+    user.save()
+    credentials = base64.b64encode(b"migration-staff:test-secret").decode("ascii")
     client.defaults["HTTP_AUTHORIZATION"] = f"Basic {credentials}"
 
     response = client.get(reverse("mediaviewer:api:migrations-remaining-files"))
@@ -81,10 +80,11 @@ def test_new_file_routes_reject_anonymous_and_nonstaff(client, create_user):
 
 
 @pytest.mark.django_db
-def test_waiter_basic_auth_backend_can_access_file_candidates(client, settings):
-    settings.WAITER_LOGIN = "waiter"
-    settings.WAITER_PASSWORD_HASH = make_password("test-secret")
-    credentials = base64.b64encode(b"waiter:test-secret").decode("ascii")
+def test_staff_basic_auth_can_access_file_candidates(client, create_user):
+    user = create_user(username="migration-staff", is_staff=True)
+    user.set_password("test-secret")
+    user.save()
+    credentials = base64.b64encode(b"migration-staff:test-secret").decode("ascii")
     client.defaults["HTTP_AUTHORIZATION"] = f"Basic {credentials}"
     response = client.get(reverse("mediaviewer:api:migrations-file-candidates"))
     assert response.status_code == 200
