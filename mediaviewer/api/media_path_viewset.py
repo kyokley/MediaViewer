@@ -2,7 +2,9 @@ import json
 
 from rest_framework import serializers, viewsets
 from rest_framework.response import Response
+from rest_framework.settings import api_settings
 
+from mediaviewer.api.authentication import ApiKeyAuthentication
 from mediaviewer.api.permissions import IsStaffOrReadOnly
 from mediaviewer.api.serializers import MediaPathSerializer
 from mediaviewer.models import TV, MediaPath, Movie
@@ -10,6 +12,10 @@ from mediaviewer.models.mediapath import B2_URI_PREFIX
 
 
 class _MediaPathViewSet(viewsets.ModelViewSet):
+    authentication_classes = (
+        ApiKeyAuthentication,
+        *api_settings.DEFAULT_AUTHENTICATION_CLASSES,
+    )
     permission_classes = (IsStaffOrReadOnly,)
     queryset = MediaPath.objects.none()
     serializer_class = MediaPathSerializer

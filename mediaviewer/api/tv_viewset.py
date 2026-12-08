@@ -1,12 +1,18 @@
 from rest_framework import serializers, viewsets
 from rest_framework.response import Response
+from rest_framework.settings import api_settings
 
+from mediaviewer.api.authentication import ApiKeyAuthentication
 from mediaviewer.api.permissions import IsStaffOrReadOnly, IsStaffReadOnlyOrCheckAPIKey
 from mediaviewer.api.serializers import TVSerializer, MCPTVSerializer
 from mediaviewer.models import TV, Genre
 
 
 class TVViewSet(viewsets.ModelViewSet):
+    authentication_classes = (
+        ApiKeyAuthentication,
+        *api_settings.DEFAULT_AUTHENTICATION_CLASSES,
+    )
     permission_classes = (IsStaffOrReadOnly,)
     queryset = TV.objects.filter(hide=False).order_by("id")
     serializer_class = TVSerializer
