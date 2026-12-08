@@ -4,6 +4,8 @@ from rest_framework import serializers
 
 from rest_framework.response import Response
 from rest_framework.exceptions import NotFound
+from rest_framework.settings import api_settings
+from mediaviewer.api.authentication import ApiKeyAuthentication
 from mediaviewer.models import MediaFile, Movie
 from mediaviewer.models.downloadtoken import DownloadToken
 from mediaviewer.api.permissions import IsStaffReadOnlyOrCheckAPIKey, IsStaffOrReadOnly
@@ -12,6 +14,10 @@ from mediaviewer.views.b2player_utils import b2_media_path, has_b2_source
 
 
 class MediaFileViewSet(viewsets.ModelViewSet):
+    authentication_classes = (
+        ApiKeyAuthentication,
+        *api_settings.DEFAULT_AUTHENTICATION_CLASSES,
+    )
     permission_classes = (IsStaffOrReadOnly,)
     queryset = MediaFile.objects.filter(hide=False).order_by("id")
     serializer_class = MediaFileSerializer

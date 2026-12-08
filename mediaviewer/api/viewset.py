@@ -1,8 +1,10 @@
 from django.shortcuts import get_object_or_404
 from rest_framework import permissions, views, viewsets
+from rest_framework.settings import api_settings
 from rest_framework.response import Response as RESTResponse
 from rest_framework import serializers
 from mediaviewer.api.permissions import IsStaffReadOnlyOrCheckAPIKey
+from mediaviewer.api.authentication import ApiKeyAuthentication
 
 from mediaviewer.api.serializers import (
     CollectionSerializer,
@@ -50,6 +52,11 @@ class MessageViewSet(viewsets.ModelViewSet):
 
 
 class InferScrapersView(views.APIView):
+    authentication_classes = (
+        ApiKeyAuthentication,
+        *api_settings.DEFAULT_AUTHENTICATION_CLASSES,
+    )
+
     def get(self, request, *args, **kwargs):
         filename = request.GET["title"]
         media_path = FilenameScrapeFormat.tv_for_filename(filename)
