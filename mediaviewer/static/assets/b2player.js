@@ -305,20 +305,34 @@
       fullscreenButton.title = active ? "Exit Fullscreen" : "Enter Fullscreen";
       fullscreenButton.setAttribute("aria-pressed", String(active));
       fullscreenButton.disabled =
-        !fullscreenSupported || Boolean(pipWindow) || fullscreenPending;
+        !fullscreenSupported || fullscreenPending;
     };
     if (fullscreenButton) fullscreenButton.hidden = !fullscreenSupported;
     listen(fullscreenButton, "click", async () => {
-      if (!alive() || !fullscreenSupported || pipWindow || fullscreenPending)
+      if (!alive() || !fullscreenSupported || fullscreenPending)
         return;
       fullscreenPending = true;
       syncFullscreen();
+      let restoringFromPip = false;
       try {
         if (document.fullscreenElement === playerCard)
           await document.exitFullscreen();
-        else await playerCard.requestFullscreen();
+        else {
+          const pipWindowToClose = pipWindow;
+          if (pipWindowToClose) {
+            restoringFromPip = true;
+            restorePip();
+            // Keep transient activation for requestFullscreen().
+            pipWindowToClose.close();
+          }
+          await playerCard.requestFullscreen();
+        }
       } catch (_) {
         /* Fullscreen can be denied by the browser or document policy. */
+        if (alive() && restoringFromPip && !document.fullscreenElement)
+          setStatus(
+            "Could not enter fullscreen. Try the fullscreen button on the page.",
+          );
       }
       fullscreenPending = false;
       if (!alive()) {

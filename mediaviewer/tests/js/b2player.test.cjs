@@ -763,7 +763,7 @@ test("fullscreen uses player card, syncs state, and preserves custom controls", 
     player.context.window.MediaViewerPlayer.dispose();
 });
 
-test("fullscreen rejects unsupported, failed, pending, and PiP requests safely", async () => {
+test("fullscreen rejects unsupported, failed, and pending requests safely", async () => {
     for (const config of [
         { fullscreenEnabled: false },
         { fullscreenUnsupported: true },
@@ -800,11 +800,71 @@ test("fullscreen rejects unsupported, failed, pending, and PiP requests safely",
     pending.resolve();
     await enter;
     await waiting.elements["picture-in-picture"].click();
-    assert.equal(waiting.elements["player-fullscreen"].disabled, true);
+    assert.equal(waiting.elements["player-fullscreen"].disabled, false);
     assert.equal(waiting.context.document.fullscreenElement, waiting.card);
     waiting.context.window.MediaViewerPlayer.dispose();
     await tick();
     assert.equal(waiting.context.document.fullscreenElement, null);
+});
+
+test("PiP fullscreen restores the player before requesting fullscreen in the opener", async () => {
+    const player = createPlayer(async () => media(), {
+        testMediaFetch: true,
+        documentPictureInPicture: { requestWindow: async () => player.pipWindow },
+    });
+    await tick();
+    const button = player.elements["player-fullscreen"];
+    const originalRequest = player.card.requestFullscreen;
+    let focusCalls = 0;
+    player.context.window.focus = () => { focusCalls += 1; };
+    player.card.requestFullscreen = () => {
+        assert.equal(player.card.parentNode, player.originalParent);
+        assert.equal(player.tools.parentNode, player.card);
+        assert.equal(player.timelineLabel.parentNode, player.tools);
+        assert.equal(player.pipWindow.closeCalls, 1);
+        return originalRequest();
+    };
+    await player.elements["picture-in-picture"].click();
+    assert.equal(player.card.parentNode, player.pipWindow.document.body);
+    assert.equal(button.hidden, false);
+    assert.equal(button.disabled, false);
+    assert.doesNotMatch(styles, /\.b2-pip-document #player-fullscreen\s*\{\s*display:\s*none/);
+    assert.match(styles, /\.b2-pip-document \.b2-control-group[^{}]*> button[^{}]*:not\(#player-fullscreen\)[^{]*\{\s*display:\s*none/);
+    player.video.currentTime = 42;
+    const loads = player.video.loadCalls;
+    const request = button.click();
+    assert.equal(player.card.fullscreenRequestCalls, 1, "fullscreen request stays in the click gesture");
+    await request;
+    assert.equal(focusCalls, 0, "focusing the opener must not consume fullscreen activation");
+    assert.equal(player.card.fullscreenRequestCalls, 1);
+    assert.equal(player.context.document.fullscreenElement, player.card);
+    assert.equal(button.attributes["aria-label"], "Exit Fullscreen");
+    assert.equal(button.attributes["aria-pressed"], "true");
+    assert.equal(player.video.currentTime, 42);
+    assert.equal(player.video.loadCalls, loads);
+    player.pipWindow.listeners.pagehide?.();
+    assert.equal(player.card.parentNode, player.originalParent, "late pagehide is harmless");
+    await button.click();
+    assert.equal(player.context.document.fullscreenElement, null);
+    assert.equal(button.attributes["aria-pressed"], "false");
+    player.context.window.MediaViewerPlayer.dispose();
+});
+
+test("denied PiP fullscreen leaves a usable player on the page", async () => {
+    const player = createPlayer(async () => ok(), {
+        fullscreenRequestThrows: true,
+        documentPictureInPicture: { requestWindow: async () => player.pipWindow },
+    });
+    player.context.window.focus = () => {};
+    await player.elements["picture-in-picture"].click();
+    await player.elements["player-fullscreen"].click();
+    assert.ok(player.card.parentNode === player.originalParent, "player returns to the page after denial");
+    assert.equal(player.pipWindow.closeCalls, 1);
+    assert.equal(player.context.document.fullscreenElement, null);
+    assert.equal(player.elements["player-fullscreen"].disabled, false);
+    assert.equal(player.elements["player-fullscreen"].attributes["aria-pressed"], "false");
+    assert.equal(player.elements["player-status"].textContent, "Could not enter fullscreen. Try the fullscreen button on the page.");
+    player.context.window.MediaViewerPlayer.dispose();
 });
 
 test("fullscreen disposal removes listener and exits only this player's fullscreen", async () => {

@@ -222,6 +222,11 @@ body.b2-pip-document {
     line-height: 1;
 }
 
+.b2-pip-document #player-fullscreen > i {
+    font-size: 1rem;
+    line-height: 1;
+}
+
 .b2-pip-document #cast-captions-toggle[aria-pressed="false"] .b2-captions-off,
 .b2-pip-document #cast-captions-toggle[aria-pressed="true"] .b2-captions-on,
 .b2-pip-document #picture-in-picture[aria-pressed="false"] .b2-pip-enter,
@@ -242,7 +247,7 @@ body:not(.b2-pip-document) #pip-mute[aria-pressed="true"] .b2-volume-off {
 
 .b2-pip-document #pip-mute { display: inline-grid; }
 
-.b2-pip-document .b2-control-group:not(.b2-transport-controls) > button:not(#pip-mute):not(#cast-captions-toggle):not(#picture-in-picture) {
+.b2-pip-document .b2-control-group:not(.b2-transport-controls) > button:not(#pip-mute):not(#cast-captions-toggle):not(#picture-in-picture):not(#player-fullscreen) {
     display: none;
 }
 
@@ -483,7 +488,6 @@ body:not(.b2-pip-document) .b2-player-card.b2-controls-idle .b2-player-tools:not
 
 .b2-pip-volume input { width: 5.5rem; accent-color: var(--bs-primary); }
 .b2-pip-document #cast-video { display: none; }
-.b2-pip-document #player-fullscreen { display: none; }
 
 .b2-control-group {
     display: flex;
