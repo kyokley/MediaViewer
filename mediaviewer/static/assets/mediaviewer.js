@@ -1,7 +1,3 @@
-const passkey_client = new Passwordless.Client({
-  apiKey: "mediaviewer:public:8cd7916568ca470cb0738f8ce8d20f18",
-});
-
 var tableElement;
 var csrf_token;
 var didScroll;
@@ -474,32 +470,60 @@ function reportButtonClick(id, type) {
   });
 }
 
-async function register_passkey() {
-  let options = {
+async function passkey_request(url, form, data) {
+  const response = await fetch(url, {
     method: "POST",
     headers: {
-      Accept: "application/json",
-      "Content-Type": "application/json;charset=utf-8",
-      csrfmiddlewaretoken: csrf_token,
+      "Content-Type": "application/json",
+      "X-CSRFToken": form.elements.csrfmiddlewaretoken.value,
     },
-  };
+    body: JSON.stringify(data),
+  });
+  const result = await response.json();
+  if (!response.ok) {
+    throw new Error(result.error);
+  }
+  return result;
+}
 
-  create_token_path = document.location.pathname.replace(
-    "user/reset",
-    "create-token",
-  );
-  create_token_path = create_token_path.replace("user/create", "create-token");
-  const fetch_resp = await fetch(create_token_path, options);
-  fetch_json = await fetch_resp.json();
-  if (fetch_json) {
-    var register_token = fetch_json["token"];
-    const { token, error } = await passkey_client.register(register_token);
-    if (token) {
-      window.location.href = "/mediaviewer/create-token-complete/";
-    } else {
-      window.location.href = "/mediaviewer/create-token-failed/";
-    }
+async function use_passkey(form, register) {
+  const browser = window.SimpleWebAuthnBrowser;
+  const status = form.querySelector('[role="status"]');
+  const button = form.querySelector('button[type="submit"]');
+  if (!browser?.browserSupportsWebAuthn()) {
+    status.textContent = "Passkeys are unavailable in this browser.";
     return;
+  }
+
+  status.textContent = "";
+  button.disabled = true;
+  try {
+    const optionsJSON = await passkey_request(form.dataset.options, form, {});
+    const credential = register
+      ? await browser.startRegistration({ optionsJSON })
+      : await browser.startAuthentication({ optionsJSON });
+    const data = register
+      ? credential
+      : { credential, next: new URLSearchParams(location.search).get("next") };
+    const result = await passkey_request(form.action, form, data);
+    window.location.assign(result.redirect);
+  } catch (error) {
+    if (
+      error.name === "NotAllowedError" ||
+      error.name === "InvalidStateError"
+    ) {
+      status.textContent = register
+        ? "Could not create a passkey. Try again or choose Skip."
+        : "Could not use a passkey. Try again or use the email sign-in link.";
+    } else if (error instanceof SyntaxError) {
+      status.textContent =
+        "The passkey request failed. Reload the page and try again.";
+    } else {
+      status.textContent =
+        error.message || "The passkey request failed. Try again.";
+    }
+  } finally {
+    button.disabled = false;
   }
 }
 
@@ -513,62 +537,30 @@ async function bypass_passkey() {
   return;
 }
 
-async function verify_passkey() {
-  const { token, error } = await passkey_client.signinWithDiscoverable();
-
-  const search_params = new URLSearchParams(this.document.location.search);
-  const next = search_params.get("next");
-
-  if (token) {
-    new_location = "/mediaviewer/verify-token/?token=" + token;
-    if (next) {
-      new_location = new_location + "&next=" + next;
-    }
-    window.location.href = new_location;
+async function change_password(form) {
+  const password = form.elements.password.value;
+  if (password !== form.elements["confirm-password"].value) {
+    flash_password_error("Passwords do not match");
     return;
   }
 
-  window.location.href = "/mediaviewer/user/reset/";
-}
-
-async function change_password() {
-  let options = {
-    method: "POST",
-    headers: {
-      Accept: "application/json",
-      "Content-Type": "application/json;charset=utf-8",
-      csrfmiddlewaretoken: csrf_token,
-    },
-  };
-
-  change_password_path = document.location.pathname.replace(
-    "user/reset",
-    "change-password",
-  );
-
-  var password_textbox = document.getElementById("password-textbox");
-  var confirm_password_textbox = document.getElementById(
-    "confirm-password-textbox",
-  );
-
-  if (password_textbox.value != confirm_password_textbox.value) {
-    flash_password_error("Passwords do not match");
-  } else {
-    options["body"] = JSON.stringify({ password: password_textbox.value });
-    const fetch_resp = await fetch(change_password_path, options);
-    fetch_json = await fetch_resp.json();
-
-    debugger;
-    if (fetch_json) {
-      if (fetch_json["success"]) {
-        window.location.href = "/mediaviewer/create-token-complete/";
-      } else {
-        flash_password_error(fetch_json["error"]);
-      }
+  try {
+    const response = await fetch(form.action, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-CSRFToken": form.elements.csrfmiddlewaretoken.value,
+      },
+      body: JSON.stringify({ password }),
+    });
+    const result = await response.json();
+    if (result.success) {
+      window.location.assign(result.redirect);
     } else {
-      window.location.href = "/mediaviewer/create-token-failed/";
+      flash_password_error(result.error);
     }
-    return;
+  } catch {
+    flash_password_error("Could not change your password. Try again.");
   }
 }
 
@@ -576,7 +568,7 @@ function flash_password_error(message) {
   fadeOutLength = 5000;
   var error_div = $(document.getElementById("error-div"));
 
-  error_div.html(message);
+  error_div.text(message);
   error_div.attr("style", "");
   error_div.fadeOut(fadeOutLength, function () {
     error_div.attr("style", "display: none;");
