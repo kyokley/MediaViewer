@@ -31,8 +31,6 @@ if DEBUG:
 
     MIDDLEWARE += ("debug_toolbar.middleware.DebugToolbarMiddleware",)
 
-STATICFILES_DIRS += ("/node/node_modules",)
-
 BYPASS_SMTPD_CHECK = True
 
 SESSION_COOKIE_SECURE = False

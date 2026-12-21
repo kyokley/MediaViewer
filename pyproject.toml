@@ -42,6 +42,7 @@ dependencies = [
     "django>=5.2.14",
     "django-htmx>=1.29,<2",
     "psycopg2-binary>=2.9.11",
+    "webauthn>=2.2,<3",
 ]
 name = "mediaviewer"
 version = "0.1.0"

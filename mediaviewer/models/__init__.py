@@ -14,6 +14,7 @@ from .mediapath import MediaPath
 from .message import Message
 from .migrationownership import MigrationOwnership
 from .movie import Movie
+from .passkey import Passkey, PasskeyChallenge
 from .person import Person
 from .poster import Poster
 from .request import Request, RequestVote

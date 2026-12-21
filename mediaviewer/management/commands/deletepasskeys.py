@@ -1,88 +1,36 @@
-import logging
-
-import requests
-from django.conf import settings as conf_settings
 from django.contrib.auth.models import User
-from django.core.management.base import BaseCommand
+from django.core.management.base import BaseCommand, CommandError
 
-logger = logging.getLogger(__file__)
+from mediaviewer.models import Passkey
 
 
 class Command(BaseCommand):
-    help = "Delete bitwarden passkey credentials"
+    help = "Delete all locally stored passkeys for a MediaViewer user"
 
     def add_arguments(self, parser):
-        parser.add_argument(
-            "user",
-            metavar="USER",
-            help="User to delete credentials for",
-        )
+        parser.add_argument("user", metavar="USER", help="User ID, username, or email")
 
-    def handle(self, *args, **kwargs):
-        userid = kwargs["user"]
-        user = self.get_user(userid)
-
-        if user is None:
-            self.stdout.write(
-                self.style.WARNING(f"Could not find user for userid={userid}")
-            )
-            self.stdout.write(
-                self.style.WARNING(
-                    f"Attempting to query bitwarden database directly with {userid}"
-                )
-            )
-            username = userid
-        else:
-            username = user.username
-
-        resp = requests.get(
-            f"{conf_settings.PASSKEY_API_URL}/credentials/list",
-            params={"userId": username},
-            headers={
-                "ApiSecret": conf_settings.PASSKEY_API_PRIVATE_KEY,
-            },
-            timeout=conf_settings.REQUEST_TIMEOUT,
-        )
-        resp.raise_for_status()
-        json_data = resp.json()
-
-        creds = [x["descriptor"]["id"] for x in json_data["values"]]
-
-        for cred in creds:
-            payload = {
-                "credentialId": cred,
-            }
-
-            resp = requests.post(
-                f"{conf_settings.PASSKEY_API_URL}/credentials/delete",
-                json=payload,
-                headers={
-                    "ApiSecret": conf_settings.PASSKEY_API_PRIVATE_KEY,
-                },
-                timeout=conf_settings.REQUEST_TIMEOUT,
-            )
-            resp.raise_for_status()
-            self.stdout.write(self.style.SUCCESS(f"Deleted {cred}"))
-
-    def get_user(self, userid):
+    def handle(self, *args, **options):
+        identifier = options["user"]
         try:
-            user = User.objects.get(pk=userid)
-        except Exception as e:
-            self.stdout.write("Failed to get user by pk")
-            self.stdout.write(self.style.WARNING(e))
-            try:
-                user = User.objects.get(username=userid)
-            except Exception as e:
-                self.stdout.write("Failed to get user by username")
-                self.stdout.write(self.style.WARNING(e))
+            user = self.get_user(identifier)
+        except User.MultipleObjectsReturned as exc:
+            raise CommandError("More than one user matches that identifier.") from exc
+        if user is None:
+            raise CommandError("No user matches that identifier.")
 
-                try:
-                    user = User.objects.get(email__iexact=userid)
-                except Exception as e:
-                    self.stdout.write("Failed to get user by email")
-                    self.stdout.write(self.style.WARNING(e))
-                    self.stdout.write(
-                        self.style.ERROR("No remaining methods to attempt")
-                    )
-                    return None
-        return user
+        deleted, _ = Passkey.objects.filter(user=user).delete()
+        self.stdout.write(f"Deleted {deleted} passkey(s) for {user.username}.")
+
+    def get_user(self, identifier):
+        if identifier.isascii() and identifier.isdecimal() and len(identifier) <= 19:
+            user = User.objects.filter(pk=int(identifier)).first()
+            if user is not None:
+                return user
+        try:
+            return User.objects.get(username=identifier)
+        except User.DoesNotExist:
+            try:
+                return User.objects.get(email__iexact=identifier)
+            except User.DoesNotExist:
+                return None
