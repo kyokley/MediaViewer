@@ -71,7 +71,9 @@
           (fromLock "pytz" [])
           requests
           django-widget-tweaks
+          (fromLock "django-debug-toolbar" [django sqlparse])
           (fromLock "django-extensions" [django])
+          (fromLock "django-silk" [django (fromLock "gprof2dot" []) sqlparse])
           (fromLock "secure" [])
           (fromLock "django-grappelli" [django])
           pillow
@@ -109,6 +111,8 @@
               'SECRET_FILE = os.environ["MV_SECRET_FILE"]' \
             --replace-fail 'STATIC_ROOT = WEB_ROOT / "mv" / "static"' \
               'STATIC_ROOT = Path(os.environ["MV_STATIC_ROOT"])'
+          substituteInPlace "$app/mysite/docker_settings.py" \
+            --replace-fail 'STATICFILES_DIRS += ("/node/node_modules",)' ""
           echo 'STATICFILES_DIRS += ("${frontend}/lib/node_modules",)' >> "$app/mysite/settings.py"
 
           mkdir -p "$TMPDIR/logs"
