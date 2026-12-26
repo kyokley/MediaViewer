@@ -144,10 +144,39 @@
           platforms = systems;
         };
       };
-    in {
-      inherit mediaviewer;
-      default = mediaviewer;
-    });
+    in
+      {
+        inherit mediaviewer;
+        default = mediaviewer;
+      }
+      // lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
+        docker-image = pkgs.dockerTools.buildLayeredImage {
+          name = mediaviewer.pname;
+          tag = mediaviewer.version;
+          contents = [
+            pkgs.cacert
+            (pkgs.dockerTools.fakeNss.override {
+              extraPasswdLines = ["mediaviewer:x:1000:1000:MediaViewer:/var/lib/mediaviewer:/noshell"];
+              extraGroupLines = ["mediaviewer:x:1000:"];
+            })
+          ];
+          fakeRootCommands = ''
+            mkdir -p var/lib/mediaviewer tmp
+            chown 1000:1000 var/lib/mediaviewer
+            chmod 1777 tmp
+          '';
+          config = {
+            Cmd = ["${mediaviewer}/bin/mediaviewer"];
+            Env = [
+              "PATH=${lib.makeBinPath [mediaviewer pkgs.coreutils]}"
+              "HOME=/var/lib/mediaviewer"
+              "XDG_STATE_HOME=/var/lib"
+            ];
+            User = "1000:1000";
+            ExposedPorts."9000/tcp" = {};
+          };
+        };
+      });
 
     checks = forAllSystems (system: {
       pre-commit-check = git-hooks.lib.${system}.run {
