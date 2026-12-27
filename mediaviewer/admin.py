@@ -1,3 +1,4 @@
+from django import forms
 from django.contrib import admin
 from django.db.models.functions import Lower
 from django.db import transaction
@@ -193,8 +194,24 @@ class MovieAdmin(admin.ModelAdmin):
         queryset.populate_poster()
 
 
+class MediaFileAdminForm(forms.ModelForm):
+    def save(self, commit=True):
+        media_file = self.instance
+        # Preserve imported display names when editing unrelated fields.
+        name_fields = {"media_path", "season", "episode", "_poster"}
+        if (
+            self.is_valid()
+            and (not media_file.pk or name_fields.intersection(self.changed_data))
+            and media_file.media_path.media is not None
+        ):
+            media_file.populate_display_name()
+        return super().save(commit=commit)
+
+
 class MediaFileInline(admin.TabularInline):
     model = MediaFile
+    form = MediaFileAdminForm
+    readonly_fields = ("display_name",)
     show_change_link = True
     ordering = ("season", "episode")
     extra = 0
@@ -236,6 +253,8 @@ class MediaPathAdmin(admin.ModelAdmin):
 
 @admin.register(MediaFile)
 class MediaFileAdmin(admin.ModelAdmin):
+    form = MediaFileAdminForm
+    readonly_fields = ("display_name",)
     list_display = (
         "id",
         "filename",
