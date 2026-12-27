@@ -1327,6 +1327,7 @@
     let generation = 0;
     let loadGeneration = -1;
     let timer = null;
+    let playedSincePause = false;
     let completionPromise = null;
     let retryOffset = 0;
     let mediaRequest = null;
@@ -1447,28 +1448,51 @@
       timer = null;
     };
     const startTimer = () => {
-      if (timer === null && !finished && !suspended)
-        timer = setInterval(saveProgress, 15000);
-    };
-    function saveProgress(keepalive = false) {
       if (
-        !alive() ||
-        !resumeReady ||
-        suspended ||
-        finished ||
-        !Number.isFinite(video.currentTime)
-      )
-        return Promise.resolve();
+        timer === null &&
+        alive() &&
+        resumeReady &&
+        !finished &&
+        !suspended &&
+        !castRemoteActive &&
+        !video.paused
+      ) {
+        playedSincePause = true;
+        timer = setInterval(saveProgress, 15000);
+      }
+    };
+    const hasProgressPosition = () =>
+      resumeReady &&
+      !suspended &&
+      !finished &&
+      !castRemoteActive &&
+      !video.ended &&
+      Number.isFinite(video.currentTime);
+    const canSaveProgress = () =>
+      timer !== null &&
+      !video.paused &&
+      !video.seeking &&
+      hasProgressPosition();
+    const queueProgressSave = (canSend = () => true, keepalive = false) => {
       const offset = Math.max(0, video.currentTime);
       const saveGeneration = generation;
       return enqueueMutation(() =>
-        saveGeneration === generation && !suspended && !finished
+        saveGeneration === generation && !finished && canSend()
           ? progressSave(offset, keepalive)
           : undefined,
-      ).catch(() =>
+      ).catch(() => {
+        if (keepalive) return;
         setStatus("Could not save playback position", saveGeneration, {
           fadeOut: true,
-        }),
+        });
+      });
+    };
+    function saveProgress(keepalive = false) {
+      if (!canSaveProgress()) return;
+      const saveTimer = timer;
+      return queueProgressSave(
+        () => saveTimer === timer && canSaveProgress(),
+        keepalive,
       );
     }
     const complete = () => {
@@ -1477,6 +1501,7 @@
         return Promise.resolve();
       const completeGeneration = generation;
       finished = true;
+      playedSincePause = false;
       stopTimer();
       completionPromise = enqueueMutation(async () => {
         if (completeGeneration !== generation) return;
@@ -1585,6 +1610,8 @@
     });
     listen(video, "error", () => {
       if (!alive()) return;
+      playedSincePause = false;
+      stopTimer();
       resumeReady = false;
       localPlaySequence += 1;
       localPlayPending = false;
@@ -1643,15 +1670,18 @@
         return;
       }
       setStatus("");
-      startTimer();
     });
+    listen(video, "playing", startTimer);
+    listen(video, "waiting", stopTimer);
     listen(video, "pause", () => {
       if (!alive()) return;
+      stopTimer();
+      if (playedSincePause && hasProgressPosition()) queueProgressSave();
+      playedSincePause = false;
       localPlaySequence += 1;
       localPlayPending = false;
       updatePlaybackButton();
       if (status.textContent === "Could not pause video") setStatus("");
-      saveProgress();
     });
     listen(video, "timeupdate", () => {
       if (!alive()) return;
@@ -1665,6 +1695,7 @@
         complete();
     });
     listen(video, "ended", () => {
+      stopTimer();
       updatePlaybackButton();
       ended();
     });
@@ -1988,7 +2019,6 @@
       status.textContent = clearFailed
         ? "Could not clear the saved position. You can still play from the beginning."
         : "Starting from the beginning. Press play when you’re ready.";
-      if (!video.paused) startTimer();
     });
     if (bingeButton) {
       updateBingeButton();
@@ -1998,22 +2028,11 @@
         updateBingeButton();
       });
     }
-    const flushOnExit = () => {
-      if (
-        !resumeReady ||
-        suspended ||
-        finished ||
-        !Number.isFinite(video.currentTime)
-      )
-        return;
-      const offset = Math.max(0, video.currentTime);
-      enqueueMutation(() => progressSave(offset, true)).catch(() => {});
-    };
     listen(document, "visibilitychange", () => {
-      if (document.visibilityState === "hidden") flushOnExit();
+      if (document.visibilityState === "hidden") saveProgress(true);
     });
-    listen(window, "pagehide", flushOnExit);
     listen(window, "pagehide", () => {
+      saveProgress(true);
       if (pipWindow && !pipWindow.closed) pipWindow.close();
       restorePip();
     });
@@ -2034,7 +2053,6 @@
           /* Fullscreen can be denied by the browser or document policy. */
         }
       }
-      flushOnExit();
       disposed = true;
       clearControlsIdleTimer();
       playerCard?.classList.remove("b2-controls-idle");
