@@ -868,6 +868,105 @@ test("Chromecast timeline uses matching remote time, seeks remotely, and refresh
     assert.equal(player.intervals.size, 0);
 });
 
+test("Chromecast checkpoints receiver progress and resumes it after reopening", async () => {
+    const pendingSave = deferred();
+    let storedOffset = 12;
+    const respond = async (url, options) => {
+        if (url === "/progress" && options.method === "GET") return ok({ offset: storedOffset });
+        if (url === "/progress" && options.method === "POST") {
+            const offset = Number(requestBody({ options }).offset);
+            if (offset === 25) await pendingSave.promise;
+            storedOffset = offset;
+            return ok();
+        }
+        return media();
+    };
+    const player = createPlayer(respond, { testMediaFetch: true });
+    const saves = () => player.requests.filter(({ url, options }) =>
+        url === "/progress" && options.method === "POST",
+    );
+    await tick();
+    player.video.dispatch("loadedmetadata");
+    await tick();
+    const cast = player.context.window.cast;
+    cast.context.sessionListener({ sessionState: "SESSION_STARTED" });
+    await tick();
+    const remote = cast.session.getMediaSession();
+    let position = 25;
+    remote.getEstimatedTime = () => position;
+    const [refresh, save] = player.intervals.values();
+    refresh();
+    assert.equal(saves().length, 0);
+    save();
+    await tick();
+    assert.equal(player.video.currentTime, 12);
+    assert.equal(requestBody(saves()[0]).offset, "25");
+
+    position = 35;
+    save();
+    position = 40;
+    remote.playerState = "PAUSED";
+    remote.updateListener(true);
+    remote.updateListener(true);
+    assert.equal(player.intervals.size, 0);
+    position = 45;
+    player.windowListeners.pagehide();
+    position = 50;
+    cast.context.sessionListener({ sessionState: "SESSION_ENDED" });
+    assert.equal(player.video.currentTime, 50);
+    player.context.window.MediaViewerPlayer.dispose();
+
+    const returning = createPlayer(respond, { testMediaFetch: true },
+        player.context.window.__mediaViewerPlayerShared);
+    await tick();
+    returning.video.dispatch("loadedmetadata");
+    await tick();
+    assert.equal(returning.requests.some(({ url }) => url === "/progress"), false);
+    pendingSave.resolve();
+    await returning.context.window.MediaViewerPlayer.ready;
+    await tick();
+    assert.deepEqual(saves().map((request) => requestBody(request).offset), ["25", "40", "45", "50"]);
+    assert.equal(saves()[2].options.keepalive, true);
+    assert.equal(returning.video.currentTime, 50);
+});
+
+test("Chromecast saves the latest valid position on player disposal", async () => {
+    const player = createPlayer(async () => media(), { testMediaFetch: true, estimatedTime: 42 });
+    await tick();
+    player.video.dispatch("loadedmetadata");
+    const cast = player.context.window.cast;
+    cast.context.sessionListener({ sessionState: "SESSION_STARTED" });
+    await tick();
+    cast.session.getMediaSession().getEstimatedTime = () => NaN;
+    player.context.window.MediaViewerPlayer.dispose();
+    await player.context.window.MediaViewerPlayer.ready;
+    const saves = player.requests.filter(({ url, options }) =>
+        url === "/progress" && options.method === "POST",
+    );
+    assert.deepEqual(saves.map((request) => requestBody(request).offset), ["42"]);
+    assert.equal(player.intervals.size, 0);
+});
+
+test("Chromecast completion clears progress and disconnect does not recreate it", async () => {
+    const player = createPlayer(async () => media(), { testMediaFetch: true, viewed_url: "/viewed" });
+    await tick();
+    player.video.dispatch("loadedmetadata");
+    const cast = player.context.window.cast;
+    cast.context.sessionListener({ sessionState: "SESSION_STARTED" });
+    await tick();
+    const remote = cast.session.getMediaSession();
+    player.context.window.chrome.cast.media.IdleReason = { FINISHED: "FINISHED" };
+    remote.playerState = "IDLE";
+    remote.idleReason = "FINISHED";
+    remote.updateListener(false);
+    cast.context.sessionListener({ sessionState: "SESSION_ENDED" });
+    await player.context.window.MediaViewerPlayer.ready;
+    const writes = player.requests.filter(({ options }) => options.method !== "GET");
+    assert.deepEqual(writes.map(({ url, options }) => [url, options.method]), [
+        ["/progress", "DELETE"], ["/viewed", "POST"],
+    ]);
+});
+
 test("Cast return restores the latest valid position from the matching receiver", async () => {
     const player = createPlayer(async () => media(), {
         testMediaFetch: true, estimatedTime: 63, remotePlayerState: "PAUSED",

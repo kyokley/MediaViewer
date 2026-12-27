@@ -69,6 +69,7 @@
       Number.isFinite(video.volume) && video.volume > 0 ? video.volume : 1;
     let pipRequestPending = false;
     let remoteProgressTimer = null;
+    let castSaveTimer = null;
     let lastRemotePosition = null;
     let castReturnPosition = null;
     const hidePipHoverTime = () => {
@@ -839,6 +840,7 @@
         !media ||
         !castSession ||
         media.media?.contentId !== castSourceUrl ||
+        media.playerState === window.chrome?.cast?.media?.PlayerState?.IDLE ||
         !Number.isFinite(position) ||
         position < 0
       )
@@ -848,15 +850,6 @@
         sourceUrl: castSourceUrl,
         position,
       };
-    };
-    const sampleRemotePosition = (session = castSession) => {
-      const media = castMediaSession;
-      if (
-        media &&
-        session === castSession &&
-        media.media?.contentId === castSourceUrl
-      )
-        recordRemotePosition(media);
     };
     const matchingCastReturnPosition = (session) =>
       lastRemotePosition?.session === session &&
@@ -942,6 +935,8 @@
       if (!castRemoteActive || !media || !isPlaying) {
         if (remoteProgressTimer !== null) clearInterval(remoteProgressTimer);
         remoteProgressTimer = null;
+        if (castSaveTimer !== null) clearInterval(castSaveTimer);
+        castSaveTimer = null;
         return;
       }
       if (remoteProgressTimer === null)
@@ -953,6 +948,14 @@
           }
           updatePipTimeline();
         }, 500);
+      if (castSaveTimer === null) {
+        resetFinishedPlayback(media.getEstimatedTime?.(), media.media?.duration);
+        const saveTimer = setInterval(() => {
+          if (castSaveTimer !== saveTimer || getRemoteMedia() !== media) return;
+          saveCastProgress(media, false, () => castSaveTimer === saveTimer);
+        }, 15000);
+        castSaveTimer = saveTimer;
+      }
     };
     const updateCastControls = () => {
       updatePipLocalControls();
@@ -977,8 +980,7 @@
       updateCaptionsButton();
     };
     const clearCurrentMedia = () => {
-      if (remoteProgressTimer !== null) clearInterval(remoteProgressTimer);
-      remoteProgressTimer = null;
+      syncRemoteProgressTimer(null);
       if (castMediaSession && castMediaUpdate)
         castMediaSession.removeUpdateListener?.(castMediaUpdate);
       castMediaSession = null;
@@ -1008,14 +1010,32 @@
         castSession = session;
         if (media?.media?.contentId === castSourceUrl) {
           castMediaSession = media;
+          let previousState = media.playerState;
           castMediaUpdate = (isAlive) => {
             if (castSession !== session || castMediaSession !== media) return;
-            if (!isAlive) {
+            const sdkMedia = window.chrome?.cast?.media;
+            const state = media.playerState;
+            const finishedReason = sdkMedia?.IdleReason?.FINISHED;
+            if (
+              finishedReason &&
+              state === sdkMedia.PlayerState?.IDLE &&
+              media.idleReason === finishedReason &&
+              getRemoteMedia() === media
+            ) {
+              complete();
+            } else if (
+              !isAlive ||
+              (state === sdkMedia?.PlayerState?.PAUSED && state !== previousState)
+            ) {
+              saveCastProgress(media);
+            } else {
               recordRemotePosition(media);
+            }
+            previousState = state;
+            if (!isAlive) {
               clearCurrentMedia();
               return;
             }
-            recordRemotePosition(media);
             updateCastControls();
           };
           media.addUpdateListener?.(castMediaUpdate);
@@ -1225,7 +1245,7 @@
           if (event.sessionState === sessionStates.SESSION_ENDED) {
             if (!castSession) return;
             const endedSession = castSession;
-            sampleRemotePosition(endedSession);
+            saveCastProgress();
             castLoadSequence += 1;
             clearRemoteMedia();
             castSession = null;
@@ -1428,6 +1448,7 @@
         message !== "Could not play on Chromecast" &&
         message !== "Could not pause on Chromecast" &&
         message !== "Could not connect to Chromecast" &&
+        message !== "Could not save playback position" &&
         message !== "Could not open AirPlay picker"
       )
         return;
@@ -1473,8 +1494,12 @@
       !video.paused &&
       !video.seeking &&
       hasProgressPosition();
-    const queueProgressSave = (canSend = () => true, keepalive = false) => {
-      const offset = Math.max(0, video.currentTime);
+    const queueProgressSave = (
+      position,
+      canSend = () => true,
+      keepalive = false,
+    ) => {
+      const offset = Math.max(0, position);
       const saveGeneration = generation;
       return enqueueMutation(() =>
         saveGeneration === generation && !finished && canSend()
@@ -1491,14 +1516,37 @@
       if (!canSaveProgress()) return;
       const saveTimer = timer;
       return queueProgressSave(
+        video.currentTime,
         () => saveTimer === timer && canSaveProgress(),
         keepalive,
       );
     }
+    function saveCastProgress(
+      media = getRemoteMedia(),
+      keepalive = false,
+      canSend,
+    ) {
+      if (!media || getRemoteMedia() !== media) return;
+      recordRemotePosition(media);
+      if (suspended || finished) return;
+      const position = matchingCastReturnPosition(castSession);
+      if (position === null) return;
+      const duration = media.media?.duration;
+      const offset =
+        Number.isFinite(duration) && duration > 0
+          ? Math.min(duration, position)
+          : position;
+      return queueProgressSave(offset, canSend, keepalive);
+    }
+    function resetFinishedPlayback(position, duration) {
+      if (finished && duration > 0 && position / duration < 0.95) {
+        generation += 1;
+        finished = false;
+        completionPromise = null;
+      }
+    }
     const complete = () => {
       if (completionPromise) return completionPromise;
-      if (!Number.isFinite(video.duration) || video.duration <= 0)
-        return Promise.resolve();
       const completeGeneration = generation;
       finished = true;
       playedSincePause = false;
@@ -1527,7 +1575,7 @@
       return completionPromise;
     };
     const ended = async () => {
-      await complete();
+      if (Number.isFinite(video.duration) && video.duration > 0) await complete();
       if (!alive() || !bingeEnabled || !config.next_url) return;
       const nextUrl = new URL(config.next_url, document.baseURI).href;
       const nextAnchor = Array.from(
@@ -1655,15 +1703,7 @@
       localPlayPending = false;
       updatePlaybackButton();
       if (status.textContent === "Could not play video") setStatus("");
-      if (
-        finished &&
-        video.duration > 0 &&
-        video.currentTime / video.duration < 0.95
-      ) {
-        generation += 1;
-        finished = false;
-        completionPromise = null;
-      }
+      resetFinishedPlayback(video.currentTime, video.duration);
       if (!resumeReady || suspended) {
         video.pause();
         if (!suspended) status.textContent = "Checking your saved position…";
@@ -1676,7 +1716,8 @@
     listen(video, "pause", () => {
       if (!alive()) return;
       stopTimer();
-      if (playedSincePause && hasProgressPosition()) queueProgressSave();
+      if (playedSincePause && hasProgressPosition())
+        queueProgressSave(video.currentTime);
       playedSincePause = false;
       localPlaySequence += 1;
       localPlayPending = false;
@@ -1688,6 +1729,7 @@
       if (
         resumeReady &&
         !suspended &&
+        !castRemoteActive &&
         Number.isFinite(video.duration) &&
         video.duration > 0 &&
         video.currentTime / video.duration >= 0.95
@@ -1697,7 +1739,7 @@
     listen(video, "ended", () => {
       stopTimer();
       updatePlaybackButton();
-      ended();
+      if (!castRemoteActive) ended();
     });
     const togglePlayback = () => {
       if (!alive()) return;
@@ -2028,11 +2070,15 @@
         updateBingeButton();
       });
     }
+    const saveExitProgress = () =>
+      castRemoteActive
+        ? saveCastProgress(getRemoteMedia(), true)
+        : saveProgress(true);
     listen(document, "visibilitychange", () => {
-      if (document.visibilityState === "hidden") saveProgress(true);
+      if (document.visibilityState === "hidden") saveExitProgress();
     });
     listen(window, "pagehide", () => {
-      saveProgress(true);
+      saveExitProgress();
       if (pipWindow && !pipWindow.closed) pipWindow.close();
       restorePip();
     });
@@ -2041,6 +2087,7 @@
       initializeCast(true);
     return () => {
       if (disposed) return;
+      if (castRemoteActive) saveCastProgress(getRemoteMedia(), true);
       if (pipWindow && !pipWindow.closed) pipWindow.close();
       restorePip();
       if (
