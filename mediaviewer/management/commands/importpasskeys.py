@@ -93,14 +93,16 @@ def exported_user(user_id):
 
 
 class Command(BaseCommand):
-    help = "Export Passwordless.dev data and import passkeys into MediaViewer"
+    help = "Import Passwordless.dev passkeys into MediaViewer with an optional export"
 
     def add_arguments(self, parser):
         parser.add_argument(
             "export", nargs="?", type=Path, help="Trusted JSON export to import offline"
         )
         parser.add_argument(
-            "--output", type=Path, help="New JSON file for the live API export"
+            "--output",
+            type=Path,
+            help="Optionally save a full API export to a new JSON file",
         )
         parser.add_argument(
             "--user-ids",
@@ -116,10 +118,10 @@ class Command(BaseCommand):
     def handle(self, *args, **options):
         origin = options["origin"]
         source, output = options["export"], options["output"]
-        if (source is None) == (output is None):
-            raise CommandError("Provide either a trusted export file or --output")
-        if source is not None and options["user_ids"] is not None:
-            raise CommandError("--user-ids requires --output")
+        if source is not None and (
+            output is not None or options["user_ids"] is not None
+        ):
+            raise CommandError("--output and --user-ids are only for live imports")
 
         try:
             url = urlsplit(origin)
@@ -135,7 +137,9 @@ class Command(BaseCommand):
                 data = json.loads(source.read_text(encoding="utf-8"))
             else:
                 data = self.export_from_api(output, options["user_ids"])
-                self.stdout.write(f"Saved Passwordless.dev export to {output}")
+                if output is not None:
+                    save_export(output, data)
+                    self.stdout.write(f"Saved Passwordless.dev export to {output}")
         except (OSError, ValueError) as exc:
             raise CommandError(str(exc)) from exc
 
@@ -146,7 +150,7 @@ class Command(BaseCommand):
         secret = os.environ.get("PASSWORDLESS_API_SECRET", "").strip()
         if not secret:
             raise CommandError("Set the PASSWORDLESS_API_SECRET environment variable")
-        if os.path.lexists(output):
+        if output is not None and os.path.lexists(output):
             raise CommandError(f"Export file already exists: {output}")
 
         extra_ids = []
@@ -200,9 +204,12 @@ class Command(BaseCommand):
                             "Credential userId does not match the requested user"
                         )
                 credentials.extend(rows)
-                aliases[user_id] = api_get(session, "/alias/list", params=params)
+                if output is not None:
+                    aliases[user_id] = api_get(session, "/alias/list", params=params)
 
-            data = {
+            if output is None:
+                return {"credentials": credentials}
+            return {
                 "users": users,
                 "credentials": credentials,
                 "aliases": aliases,
@@ -217,8 +224,6 @@ class Command(BaseCommand):
                     for key, allowed in (("allowed", "true"), ("blocked", "false"))
                 },
             }
-        save_export(output, data)
-        return data
 
     def import_credentials(self, records, rp_id, origin):
         imported = 0

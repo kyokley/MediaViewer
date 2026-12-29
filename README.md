@@ -42,20 +42,22 @@ reverse proxy, configure it and Django so Django sees the public host and
 HTTPS scheme.
 
 After migrating the database, set `PASSWORDLESS_API_SECRET` in the command's
-environment to the Passwordless.dev application's secret. Run the export before
+environment to the Passwordless.dev application's secret. Run the import before
 the hosted service shuts down on January 28, 2027. See the
 [shutdown notice](https://docs.passwordless.dev/guide/eol) and the
 [credential export API](https://docs.passwordless.dev/guide/api#credentialslist).
 
 ```sh
-python manage.py importpasskeys --output passwordless-export.json --origin https://media.example.com
+python manage.py importpasskeys --origin https://media.example.com
 ```
 
-The command saves users, credentials, aliases, sign-in settings, and available
-authenticator lists to the JSON file before importing passkeys into MediaViewer.
-Use a new output filename on access-controlled storage. If the API lists 1,000
-users, the command also checks local usernames and Django user IDs. Supply
+The command imports passkeys directly from the API. If the API lists 1,000 users,
+the command also checks local usernames and Django user IDs. Supply
 `--user-ids users.txt` to include any additional historical IDs, one per line.
+
+To save a backup before importing, add `--output passwordless-export.json`.
+Use a new filename on access-controlled storage. The backup includes users,
+credentials, aliases, sign-in settings, and available authenticator lists.
 
 To retry from the saved dump, pass it as a positional argument. Individual
 credential lists and `{"values": [...]}` responses also work in this mode.

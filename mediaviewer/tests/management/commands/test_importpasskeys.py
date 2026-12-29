@@ -53,6 +53,20 @@ def passwordless_api(monkeypatch):
 
 
 @pytest.mark.django_db
+def test_live_import_without_export_file(tmp_path, passwordless_api, monkeypatch):
+    user = User.objects.create_user("viewer")
+    monkeypatch.chdir(tmp_path)
+    for request in list(passwordless_api):
+        if request[0] not in ("/users/list", "/credentials/list"):
+            del passwordless_api[request]
+
+    call_command("importpasskeys", "--origin", ORIGIN)
+
+    assert Passkey.objects.get(user=user).sign_count == 7
+    assert not list(tmp_path.iterdir())
+
+
+@pytest.mark.django_db
 def test_live_export_import_and_offline_replay(tmp_path, passwordless_api, monkeypatch):
     user = User.objects.create_user("viewer")
     output = tmp_path / "export.json"
