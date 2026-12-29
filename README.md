@@ -41,15 +41,27 @@ browser-facing HTTPS host is the WebAuthn relying party ID. When using a
 reverse proxy, configure it and Django so Django sees the public host and
 HTTPS scheme.
 
-To carry existing passkeys across the cutover, save the trusted credential
-export before the hosted service shuts down on January 28, 2027. You can also
-save the response from `GET /credentials/list?userId=<username>` for each
-MediaViewer user. Import each JSON array or `{"values": [...]}` response
-after migrating the database. See the [shutdown notice](https://docs.passwordless.dev/guide/eol)
-and the [credential export API](https://docs.passwordless.dev/guide/api#credentialslist).
+After migrating the database, set `PASSWORDLESS_API_SECRET` in the command's
+environment to the Passwordless.dev application's secret. Run the export before
+the hosted service shuts down on January 28, 2027. See the
+[shutdown notice](https://docs.passwordless.dev/guide/eol) and the
+[credential export API](https://docs.passwordless.dev/guide/api#credentialslist).
 
 ```sh
-python manage.py importpasskeys credentials.json --origin https://media.example.com
+python manage.py importpasskeys --output passwordless-export.json --origin https://media.example.com
+```
+
+The command saves users, credentials, aliases, sign-in settings, and available
+authenticator lists to the JSON file before importing passkeys into MediaViewer.
+Use a new output filename on access-controlled storage. If the API lists 1,000
+users, the command also checks local usernames and Django user IDs. Supply
+`--user-ids users.txt` to include any additional historical IDs, one per line.
+
+To retry from the saved dump, pass it as a positional argument. Individual
+credential lists and `{"values": [...]}` responses also work in this mode.
+
+```sh
+python manage.py importpasskeys passwordless-export.json --origin https://media.example.com
 ```
 
 Use the same browser origin and hostname that were used for registration.
