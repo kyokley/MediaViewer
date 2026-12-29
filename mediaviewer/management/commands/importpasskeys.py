@@ -1,15 +1,75 @@
 import base64
 import json
+import os
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 from urllib.parse import urlsplit
 
+import requests
+from django.conf import settings
 from django.contrib.auth.models import User
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
+from requests.adapters import HTTPAdapter
+from urllib3.util import Retry
 from webauthn.helpers import bytes_to_base64url, decode_credential_public_key
 from webauthn.helpers.exceptions import WebAuthnException
 
 from mediaviewer.models import Passkey
+
+API_URL = "https://v4.passwordless.dev"
+USER_LIST_LIMIT = 1000
+
+
+def read_list(data, endpoint, *keys):
+    if isinstance(data, dict):
+        for key in keys:
+            if key in data:
+                data = data[key]
+                break
+    if not isinstance(data, list):
+        raise CommandError(f"Expected a list in {endpoint}")
+    return data
+
+
+def api_get(session, endpoint, *, params=None, optional=False):
+    try:
+        response = session.get(
+            API_URL + endpoint,
+            params=params,
+            timeout=settings.REQUEST_TIMEOUT,
+            allow_redirects=False,
+        )
+    except requests.RequestException:
+        raise CommandError(f"Request to Passwordless.dev {endpoint} failed") from None
+    if optional and response.status_code == 403:
+        return None
+    if response.status_code != 200:
+        raise CommandError(
+            f"Passwordless.dev {endpoint} returned HTTP {response.status_code}"
+        )
+    try:
+        data = response.json()
+    except ValueError:
+        raise CommandError(f"Invalid JSON from Passwordless.dev {endpoint}") from None
+    if not isinstance(data, (dict, list)):
+        raise CommandError(f"Unexpected response from Passwordless.dev {endpoint}")
+    return data
+
+
+def save_export(output, data):
+    # Publish only a complete dump, with the temporary file's private permissions.
+    with NamedTemporaryFile(
+        mode="w", encoding="utf-8", dir=output.parent, delete=False
+    ) as dump:
+        temporary_path = Path(dump.name)
+        try:
+            json.dump(data, dump, indent=2)
+            dump.write("\n")
+            dump.flush()
+            os.link(temporary_path, output)
+        finally:
+            temporary_path.unlink()
 
 
 def decode_bytes(value):
@@ -33,10 +93,20 @@ def exported_user(user_id):
 
 
 class Command(BaseCommand):
-    help = "Import a trusted Passwordless.dev credential export into MediaViewer"
+    help = "Export Passwordless.dev data and import passkeys into MediaViewer"
 
     def add_arguments(self, parser):
-        parser.add_argument("export", type=Path)
+        parser.add_argument(
+            "export", nargs="?", type=Path, help="Trusted JSON export to import offline"
+        )
+        parser.add_argument(
+            "--output", type=Path, help="New JSON file for the live API export"
+        )
+        parser.add_argument(
+            "--user-ids",
+            type=Path,
+            help="File of additional Passwordless.dev user IDs, one per line",
+        )
         parser.add_argument(
             "--origin",
             required=True,
@@ -45,6 +115,12 @@ class Command(BaseCommand):
 
     def handle(self, *args, **options):
         origin = options["origin"]
+        source, output = options["export"], options["output"]
+        if (source is None) == (output is None):
+            raise CommandError("Provide either a trusted export file or --output")
+        if source is not None and options["user_ids"] is not None:
+            raise CommandError("--user-ids requires --output")
+
         try:
             url = urlsplit(origin)
             rp_id = url.hostname
@@ -55,16 +131,96 @@ class Command(BaseCommand):
                 or origin != f"{url.scheme}://{url.netloc}"
             ):
                 raise ValueError("Expected an origin with no path")
-            records = json.loads(options["export"].read_text(encoding="utf-8"))
-            if isinstance(records, dict):
-                records = records.get("values")
-            if not isinstance(records, list):
-                raise ValueError(
-                    "Expected a credential list or an object with a values list"
-                )
+            if source is not None:
+                data = json.loads(source.read_text(encoding="utf-8"))
+            else:
+                data = self.export_from_api(output, options["user_ids"])
+                self.stdout.write(f"Saved Passwordless.dev export to {output}")
         except (OSError, ValueError) as exc:
             raise CommandError(str(exc)) from exc
 
+        records = read_list(data, "the export", "credentials", "values")
+        self.import_credentials(records, rp_id, origin)
+
+    def export_from_api(self, output, user_ids_file):
+        secret = os.environ.get("PASSWORDLESS_API_SECRET", "").strip()
+        if not secret:
+            raise CommandError("Set the PASSWORDLESS_API_SECRET environment variable")
+        if os.path.lexists(output):
+            raise CommandError(f"Export file already exists: {output}")
+
+        extra_ids = []
+        if user_ids_file is not None:
+            extra_ids = user_ids_file.read_text(encoding="utf-8").splitlines()
+
+        retry = Retry(
+            total=3,
+            allowed_methods={"GET"},
+            status_forcelist=(429, 500, 502, 503, 504),
+            backoff_factor=1,
+            raise_on_status=False,
+        )
+        with requests.Session() as session:
+            session.headers["ApiSecret"] = secret
+            session.mount(API_URL + "/", HTTPAdapter(max_retries=retry))
+            users = read_list(
+                api_get(session, "/users/list"), "/users/list", "values", "users"
+            )
+            user_ids = set()
+            for user in users:
+                user_id = user.get("userId") if isinstance(user, dict) else None
+                if not isinstance(user_id, str) or not user_id:
+                    raise CommandError("Invalid userId in Passwordless.dev /users/list")
+                user_ids.add(user_id)
+
+            if len(users) >= USER_LIST_LIMIT:
+                self.stdout.write(
+                    "Passwordless.dev returned its maximum user count. "
+                    "Including local usernames and Django user IDs."
+                )
+                for pk, username in User.objects.values_list(
+                    "pk", "username"
+                ).iterator():
+                    user_ids.update((str(pk), username))
+            user_ids.update(line.strip() for line in extra_ids if line.strip())
+
+            credentials = []
+            aliases = {}
+            for user_id in sorted(user_ids):
+                params = {"userId": user_id}
+                rows = read_list(
+                    api_get(session, "/credentials/list", params=params),
+                    "/credentials/list",
+                    "values",
+                    "credentials",
+                )
+                for row in rows:
+                    if not isinstance(row, dict) or row.get("userId") != user_id:
+                        raise CommandError(
+                            "Credential userId does not match the requested user"
+                        )
+                credentials.extend(rows)
+                aliases[user_id] = api_get(session, "/alias/list", params=params)
+
+            data = {
+                "users": users,
+                "credentials": credentials,
+                "aliases": aliases,
+                "authConfigs": api_get(session, "/auth-configs/list"),
+                "authenticators": {
+                    key: api_get(
+                        session,
+                        "/authenticators/list",
+                        params={"isAllowed": allowed},
+                        optional=True,
+                    )
+                    for key, allowed in (("allowed", "true"), ("blocked", "false"))
+                },
+            }
+        save_export(output, data)
+        return data
+
+    def import_credentials(self, records, rp_id, origin):
         imported = 0
         with transaction.atomic():
             for index, record in enumerate(records, start=1):
