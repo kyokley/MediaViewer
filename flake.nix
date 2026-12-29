@@ -45,112 +45,119 @@
           runHook postInstall
         '';
       };
-      python = pkgs.python3.withPackages (ps: let
-        # Keep application-only pins from rebuilding the nixpkgs Python package set.
-        fromLock = name: dependencies: let
-          package =
-            lib.findFirst (package: package.name == name) null
-            (fromTOML (builtins.readFile ./uv.lock)).package;
-          wheel = lib.findFirst (wheel: lib.hasSuffix "-none-any.whl" wheel.url) null package.wheels;
-        in
-          ps.buildPythonPackage {
-            pname = name;
-            inherit (package) version;
-            format = "wheel";
-            src = pkgs.fetchurl {
-              inherit (wheel) url hash;
+      pythonFor = withDevDependencies:
+        pkgs.python3.withPackages (ps: let
+          # Keep application-only pins from rebuilding the nixpkgs Python package set.
+          fromLock = name: dependencies: let
+            package =
+              lib.findFirst (package: package.name == name) null
+              (fromTOML (builtins.readFile ./uv.lock)).package;
+            wheel = lib.findFirst (wheel: lib.hasSuffix "-none-any.whl" wheel.url) null package.wheels;
+          in
+            ps.buildPythonPackage {
+              pname = name;
+              inherit (package) version;
+              format = "wheel";
+              src = pkgs.fetchurl {
+                inherit (wheel) url hash;
+              };
+              inherit dependencies;
+              doCheck = false;
             };
-            inherit dependencies;
-            doCheck = false;
+        in
+          with ps;
+            [
+              boto3
+              python-dateutil
+              djangorestframework
+              (fromLock "pytz" [])
+              requests
+              django-widget-tweaks
+              (fromLock "django-extensions" [django])
+              (fromLock "secure" [])
+              (fromLock "django-grappelli" [django])
+              pillow
+              (fromLock "gunicorn" [packaging])
+              django
+              (fromLock "django-htmx" [asgiref django])
+              psycopg2
+            ]
+            ++ lib.optionals withDevDependencies [
+              (fromLock "django-debug-toolbar" [django sqlparse])
+              (fromLock "django-silk" [django (fromLock "gprof2dot" []) sqlparse])
+            ]);
+      mkMediaviewer = python:
+        pkgs.stdenvNoCC.mkDerivation {
+          pname = "mediaviewer";
+          version = "0.1.0";
+          src = lib.fileset.toSource {
+            root = ./.;
+            fileset = lib.fileset.unions [
+              ./manage.py
+              ./gunicorn.conf.py
+              (lib.fileset.fileFilter (file: file.hasExt "py" && file.name != "local_settings.py") ./mysite)
+              (lib.fileset.difference
+                (lib.fileset.fileFilter (file: file.hasExt "py") ./mediaviewer)
+                ./mediaviewer/tests)
+              ./mediaviewer/templates
+              ./mediaviewer/static/assets
+              ./mediaviewer/static/passwordless
+            ];
           };
-      in
-        with ps; [
-          boto3
-          python-dateutil
-          djangorestframework
-          (fromLock "pytz" [])
-          requests
-          django-widget-tweaks
-          (fromLock "django-debug-toolbar" [django sqlparse])
-          (fromLock "django-extensions" [django])
-          (fromLock "django-silk" [django (fromLock "gprof2dot" []) sqlparse])
-          (fromLock "secure" [])
-          (fromLock "django-grappelli" [django])
-          pillow
-          (fromLock "gunicorn" [packaging])
-          django
-          (fromLock "django-htmx" [asgiref django])
-          psycopg2
-        ]);
-      mediaviewer = pkgs.stdenvNoCC.mkDerivation {
-        pname = "mediaviewer";
-        version = "0.1.0";
-        src = lib.fileset.toSource {
-          root = ./.;
-          fileset = lib.fileset.unions [
-            ./manage.py
-            ./gunicorn.conf.py
-            (lib.fileset.fileFilter (file: file.hasExt "py" && file.name != "local_settings.py") ./mysite)
-            (lib.fileset.difference
-              (lib.fileset.fileFilter (file: file.hasExt "py") ./mediaviewer)
-              ./mediaviewer/tests)
-            ./mediaviewer/templates
-            ./mediaviewer/static/assets
-            ./mediaviewer/static/passwordless
-          ];
-        };
-        nativeBuildInputs = [pkgs.makeWrapper];
-        dontBuild = true;
-        installPhase = ''
-          runHook preInstall
-          app="$out/share/mediaviewer"
-          mkdir -p "$app" "$out/bin"
-          cp -r . "$app"
-          substituteInPlace "$app/mysite/settings.py" \
-            --replace-fail 'SECRET_FILE = os.path.join(BASE_DIR, "secret.txt")' \
-              'SECRET_FILE = os.environ["MV_SECRET_FILE"]' \
-            --replace-fail 'STATIC_ROOT = WEB_ROOT / "mv" / "static"' \
-              'STATIC_ROOT = Path(os.environ["MV_STATIC_ROOT"])'
-          substituteInPlace "$app/mysite/docker_settings.py" \
-            --replace-fail 'STATICFILES_DIRS += ("/node/node_modules",)' ""
-          echo 'STATICFILES_DIRS += ("${frontend}/lib/node_modules",)' >> "$app/mysite/settings.py"
+          nativeBuildInputs = [pkgs.makeWrapper];
+          dontBuild = true;
+          installPhase = ''
+            runHook preInstall
+            app="$out/share/mediaviewer"
+            mkdir -p "$app" "$out/bin"
+            cp -r . "$app"
+            substituteInPlace "$app/mysite/settings.py" \
+              --replace-fail 'SECRET_FILE = os.path.join(BASE_DIR, "secret.txt")' \
+                'SECRET_FILE = os.environ["MV_SECRET_FILE"]' \
+              --replace-fail 'STATIC_ROOT = WEB_ROOT / "mv" / "static"' \
+                'STATIC_ROOT = Path(os.environ["MV_STATIC_ROOT"])'
+            substituteInPlace "$app/mysite/docker_settings.py" \
+              --replace-fail 'STATICFILES_DIRS += ("/node/node_modules",)' ""
+            echo 'STATICFILES_DIRS += ("${frontend}/lib/node_modules",)' >> "$app/mysite/settings.py"
 
-          mkdir -p "$TMPDIR/logs"
-          PYTHONDONTWRITEBYTECODE=1 \
-          MV_SECRET_FILE="$TMPDIR/secret.txt" \
-          MV_LOG_DIR="$TMPDIR/logs" \
-          MV_STATIC_ROOT="$out/share/mediaviewer/static" \
-          SKIP_LOADING_TVDB_CONFIG=1 \
-            ${python}/bin/python "$app/manage.py" collectstatic --no-input
+            mkdir -p "$TMPDIR/logs"
+            PYTHONDONTWRITEBYTECODE=1 \
+            MV_SECRET_FILE="$TMPDIR/secret.txt" \
+            MV_LOG_DIR="$TMPDIR/logs" \
+            MV_STATIC_ROOT="$out/share/mediaviewer/static" \
+            SKIP_LOADING_TVDB_CONFIG=1 \
+              ${python}/bin/python "$app/manage.py" collectstatic --no-input
 
-          wrapperArgs=(
-            --prefix PYTHONPATH : "$app"
-            --set-default DJANGO_SETTINGS_MODULE mysite.settings
-            --set-default PYTHONDONTWRITEBYTECODE 1
-            --set-default MV_STATIC_ROOT "$out/share/mediaviewer/static"
-            --run 'umask 077
-              state="''${XDG_STATE_HOME:-$HOME/.local/state}/mediaviewer"
-              export MV_SECRET_FILE="''${MV_SECRET_FILE:-$state/secret.txt}"
-              export MV_LOG_DIR="''${MV_LOG_DIR:-$state/logs}"
-              export MV_WEB_ROOT="''${MV_WEB_ROOT:-$state/www}"
-              mkdir -p "$(dirname "$MV_SECRET_FILE")" "$MV_LOG_DIR" "$MV_WEB_ROOT"'
-          )
-          makeWrapper ${python}/bin/gunicorn "$out/bin/mediaviewer" \
-            "''${wrapperArgs[@]}" --chdir "$app" \
-            --add-flags "--config $app/gunicorn.conf.py mysite.wsgi"
-          makeWrapper ${python}/bin/python "$out/bin/mediaviewer-manage" \
-            "''${wrapperArgs[@]}" --add-flags "$app/manage.py"
-          runHook postInstall
-        '';
-        meta = {
-          description = "Django application for tracking TV shows and movies";
-          mainProgram = "mediaviewer";
-          platforms = systems;
+            wrapperArgs=(
+              --prefix PYTHONPATH : "$app"
+              --set-default DJANGO_SETTINGS_MODULE mysite.settings
+              --set-default PYTHONDONTWRITEBYTECODE 1
+              --set-default MV_STATIC_ROOT "$out/share/mediaviewer/static"
+              --run 'umask 077
+                state="''${XDG_STATE_HOME:-$HOME/.local/state}/mediaviewer"
+                export MV_SECRET_FILE="''${MV_SECRET_FILE:-$state/secret.txt}"
+                export MV_LOG_DIR="''${MV_LOG_DIR:-$state/logs}"
+                export MV_WEB_ROOT="''${MV_WEB_ROOT:-$state/www}"
+                mkdir -p "$(dirname "$MV_SECRET_FILE")" "$MV_LOG_DIR" "$MV_WEB_ROOT"'
+            )
+            makeWrapper ${python}/bin/gunicorn "$out/bin/mediaviewer" \
+              "''${wrapperArgs[@]}" --chdir "$app" \
+              --add-flags "--config $app/gunicorn.conf.py mysite.wsgi"
+            makeWrapper ${python}/bin/python "$out/bin/mediaviewer-manage" \
+              "''${wrapperArgs[@]}" --add-flags "$app/manage.py"
+            runHook postInstall
+          '';
+          meta = {
+            description = "Django application for tracking TV shows and movies";
+            mainProgram = "mediaviewer";
+            platforms = systems;
+          };
         };
-      };
+      mediaviewer = mkMediaviewer (pythonFor true);
     in
       {
         inherit mediaviewer;
+        mediaviewer-prod = mkMediaviewer (pythonFor false);
         default = mediaviewer;
       }
       // lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
