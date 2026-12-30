@@ -34,7 +34,7 @@
       };
       tests = pkgs.writeShellApplication {
         name = "tests";
-        runtimeInputs = [pkgs.docker-compose pkgs.uv];
+        runtimeInputs = [pkgs.coreutils pkgs.docker-compose pkgs.uv];
         text = ''
           case "$*" in
             ""|check-migrations|pytest) ;;
@@ -43,6 +43,9 @@
               exit 2
               ;;
           esac
+
+          export MV_LOG_DIR="''${MV_LOG_DIR:-$PWD/logs}"
+          mkdir -p -- "$MV_LOG_DIR"
 
           docker-compose up -d --wait postgres
           export DJANGO_SETTINGS_MODULE=mysite.docker_settings
