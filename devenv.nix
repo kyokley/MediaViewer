@@ -21,31 +21,22 @@
   ];
 
   # https://devenv.sh/scripts/
-  scripts = {
+  scripts = let
+    mkBuild = devOrProd: ''
+      set -x
+
+      image="$("${pkgs.nix}/bin/nix" build .#${devOrProd}-image --no-link --print-out-paths)" || exit
+      ${pkgs.docker}/bin/docker load --input "$image"
+    '';
+  in {
     help.exec = ''
       echo Scripts
       devenv info | awk /scripts/ RS="\n\n" ORS="\n\n" | tail -n "+2" | sort | awk '{$3=""; print $0}'
     '';
     runtests.exec = "${pkgs.gnumake}/bin/make tests";
     touch-history.exec = "touch .mv.history";
-    build.exec = ''
-      docker build \
-        $(test ''${USE_HOST_NET:=0} -ne 0 && echo "--network=host" || echo "") \
-        $(test ''${NO_CACHE:=0} -ne 0 && echo "--no-cache" || echo "") \
-        --build-arg UID=''${UID:=1000} \
-        --tag=kyokley/mediaviewer \
-        --target=prod \
-        .
-    '';
-    build-dev.exec = ''
-      docker build \
-        $(test ''${USE_HOST_NET:=0} -ne 0 && echo "--network=host" || echo "") \
-        $(test ''${NO_CACHE:=0} -ne 0 && echo "--no-cache" || echo "") \
-        --build-arg UID=''${UID:=1000} \
-        --tag=kyokley/mediaviewer \
-        --target=dev \
-        .
-    '';
+    build.exec = mkBuild "prod";
+    build-dev.exec = mkBuild "dev";
     pytest.exec = ''
       ${pkgs.docker}/bin/docker compose run --rm mediaviewer pytest -n 4
     '';
@@ -76,14 +67,19 @@
 
   # https://devenv.sh/languages/
   # languages.nix.enable = true;
-  languages.python = {
-    enable = true;
-    version = "3.14";
-    uv = {
+  languages = {
+    python = {
       enable = true;
+      version = "3.14";
+      uv = {
+        enable = true;
+      };
+    };
+    javascript = {
+      enable = true;
+      npm.enable = true;
     };
   };
-
   tasks."mv:format" = {
     exec = ''
       ${pkgs.nix}/bin/nix flake check --print-build-logs

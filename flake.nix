@@ -35,7 +35,7 @@
             ./package-lock.json
           ];
         };
-        npmDepsHash = "sha256-2NuTi1ZM81j+NMKfrLetVjg5vjeXd6CLhY4GeAKvT7U=";
+        npmDepsHash = "sha256-wC+RkhFKS+BfqvJmv7Z4iTWmgFnXHUGTwugGeKZkZw8=";
         npmFlags = ["--ignore-scripts"];
         dontNpmBuild = true;
         installPhase = ''
@@ -47,11 +47,11 @@
       };
       pythonFor = withDevDependencies:
         pkgs.python3.withPackages (ps: let
+          lockPackages = (fromTOML (builtins.readFile ./uv.lock)).package;
+          lockedPackage = name: lib.findFirst (package: package.name == name) null lockPackages;
           # Keep application-only pins from rebuilding the nixpkgs Python package set.
           fromLock = name: dependencies: let
-            package =
-              lib.findFirst (package: package.name == name) null
-              (fromTOML (builtins.readFile ./uv.lock)).package;
+            package = lockedPackage name;
             wheel = lib.findFirst (wheel: lib.hasSuffix "-none-any.whl" wheel.url) null package.wheels;
           in
             ps.buildPythonPackage {
@@ -63,6 +63,20 @@
               };
               inherit dependencies;
               doCheck = false;
+            };
+          # WebAuthn 2.x requires cbor2 < 6, while nixpkgs ships cbor2 6.x.
+          cbor2ForWebauthn = let
+            package = lockedPackage "cbor2";
+          in
+            ps.buildPythonPackage {
+              pname = "cbor2";
+              inherit (package) version;
+              pyproject = true;
+              src = pkgs.fetchurl {
+                inherit (package.sdist) url hash;
+              };
+              build-system = [ps.setuptools ps.setuptools-scm];
+              pythonImportsCheck = ["cbor2"];
             };
         in
           with ps;
@@ -81,6 +95,7 @@
               django
               (fromLock "django-htmx" [asgiref django])
               psycopg2
+              (fromLock "webauthn" [cbor2ForWebauthn cryptography pyasn1 pyasn1-modules pyopenssl])
             ]
             ++ lib.optionals withDevDependencies [
               (fromLock "django-debug-toolbar" [django sqlparse])
@@ -101,7 +116,6 @@
                 ./mediaviewer/tests)
               ./mediaviewer/templates
               ./mediaviewer/static/assets
-              ./mediaviewer/static/passwordless
             ];
           };
           nativeBuildInputs = [pkgs.makeWrapper];
@@ -116,8 +130,6 @@
                 'SECRET_FILE = os.environ["MV_SECRET_FILE"]' \
               --replace-fail 'STATIC_ROOT = WEB_ROOT / "mv" / "static"' \
                 'STATIC_ROOT = Path(os.environ["MV_STATIC_ROOT"])'
-            substituteInPlace "$app/mysite/docker_settings.py" \
-              --replace-fail 'STATICFILES_DIRS += ("/node/node_modules",)' ""
             echo 'STATICFILES_DIRS += ("${frontend}/lib/node_modules",)' >> "$app/mysite/settings.py"
 
             mkdir -p "$TMPDIR/logs"
@@ -154,16 +166,10 @@
           };
         };
       mediaviewer = mkMediaviewer (pythonFor true);
-    in
-      {
-        inherit mediaviewer;
-        mediaviewer-prod = mkMediaviewer (pythonFor false);
-        default = mediaviewer;
-      }
-      // lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
-        docker-image = pkgs.dockerTools.buildLayeredImage {
-          name = mediaviewer.pname;
-          tag = mediaviewer.version;
+      mediaviewer-prod = mkMediaviewer (pythonFor false);
+      mkDocker = mvPkg: pkgs.dockerTools.buildLayeredImage {
+          name = mvPkg.pname;
+          tag = mvPkg.version;
           contents = [
             pkgs.cacert
             (pkgs.dockerTools.fakeNss.override {
@@ -177,9 +183,9 @@
             chmod 1777 tmp
           '';
           config = {
-            Cmd = ["${mediaviewer}/bin/mediaviewer"];
+            Cmd = ["${mvPkg}/bin/mediaviewer"];
             Env = [
-              "PATH=${lib.makeBinPath [mediaviewer pkgs.coreutils]}"
+              "PATH=${lib.makeBinPath [mvPkg pkgs.coreutils]}"
               "HOME=/var/lib/mediaviewer"
               "XDG_STATE_HOME=/var/lib"
             ];
@@ -187,6 +193,14 @@
             ExposedPorts."9000/tcp" = {};
           };
         };
+    in
+      {
+        inherit mediaviewer mediaviewer-prod;
+        default = mediaviewer;
+      }
+      // lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
+        dev-image = mkDocker mediaviewer;
+        prod-image = mkDocker mediaviewer-prod;
       });
 
     checks = forAllSystems (system: {
