@@ -1,7 +1,7 @@
 from django.conf import settings as conf_settings
 from django.conf.urls import include
 from django.shortcuts import redirect
-from django.urls import re_path, reverse_lazy
+from django.urls import path, re_path, reverse_lazy
 from django.views.decorators.csrf import csrf_exempt
 from rest_framework import routers
 
@@ -13,6 +13,7 @@ from mediaviewer.views import (
     home,
     messaging,
     movie,
+    passkeys,
     requests,
     settings,
     signin,
@@ -161,22 +162,31 @@ urlpatterns.extend(
             signin.bypass_passkey,
             name="bypass-passkey",
         ),
-        re_path(
-            rf"^create-token/(?P<uidb64>[0-9A-Za-z]+)-{signin.PasswordResetConfirmView.reset_url_token}/$",
-            signin.create_token,
-            name="create-token",
+        path(
+            "passkeys/register/<str:uidb64>/options/",
+            passkeys.registration_options,
+            name="passkey-registration-options",
         ),
-        re_path(
-            r"^create-token-complete/",
-            signin.create_token_complete,
-            name="create-token-complete",
+        path(
+            "passkeys/register/<str:uidb64>/verify/",
+            passkeys.register,
+            name="passkey-register",
         ),
-        re_path(
-            r"^create-token-failed/",
-            signin.create_token_failed,
-            name="create-token-failed",
+        path(
+            "passkeys/register/complete/",
+            signin.passkey_complete,
+            name="passkey-complete",
         ),
-        re_path(r"^verify-token/", signin.verify_token, name="verify-token"),
+        path(
+            "passkeys/authenticate/options/",
+            passkeys.authentication_options,
+            name="passkey-authentication-options",
+        ),
+        path(
+            "passkeys/authenticate/verify/",
+            passkeys.authenticate,
+            name="passkey-authenticate",
+        ),
         re_path(r"^logout/", signout.signout, name="signout"),
     ]
 )

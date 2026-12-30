@@ -1,6 +1,5 @@
 import json
 
-import requests
 from django.conf import settings as conf_settings
 from django.contrib.auth import login as login_user
 from django.contrib.auth.models import User
@@ -21,6 +20,7 @@ from django.shortcuts import render
 from django.urls import reverse
 from django.utils.http import urlsafe_base64_decode
 from django.views.decorators.csrf import csrf_exempt
+from django.views.decorators.http import require_POST
 
 from mediaviewer.models.loginevent import LoginEvent
 from mediaviewer.models.sitegreeting import SiteGreeting
@@ -45,43 +45,19 @@ def get_user(uidb64):
     return user
 
 
-def create_token_failed(request):
-    context = {}
-    setSiteWideContext(context, request)
-    return render(request, "mediaviewer/passkey_create_failed.html", context)
-
-
-@csrf_exempt
-def create_token(request, uidb64):
+def reset_link_user(request, uidb64):
+    user = get_user(uidb64)
     reset_token = request.session.get(INTERNAL_RESET_SESSION_TOKEN)
-    ref_user = get_user(uidb64)
-    if not default_token_generator.check_token(ref_user, reset_token):
-        raise ImproperLogin("Invalid Token")
-
-    payload = {
-        "userId": ref_user.username,
-        "username": ref_user.username,
-        "aliasHashing": False,
-    }
-
-    resp = requests.post(
-        f"{conf_settings.PASSKEY_API_URL}/register/token",
-        json=payload,
-        headers={
-            "ApiSecret": conf_settings.PASSKEY_API_PRIVATE_KEY,
-        },
-        timeout=conf_settings.REQUEST_TIMEOUT,
-    )
-    resp.raise_for_status()
-    return JsonResponse(resp.json())
+    if default_token_generator.check_token(user, reset_token):
+        return user
+    return None
 
 
-@csrf_exempt
+@require_POST
 def change_password(request, uidb64):
     try:
-        reset_token = request.session.get(INTERNAL_RESET_SESSION_TOKEN)
-        ref_user = get_user(uidb64)
-        if not default_token_generator.check_token(ref_user, reset_token):
+        ref_user = reset_link_user(request, uidb64)
+        if ref_user is None:
             raise ImproperLogin("Invalid Token")
 
         # Need to actually POST password
@@ -91,9 +67,7 @@ def change_password(request, uidb64):
         validate_password(new_password, user=ref_user)
         ref_user.set_password(new_password)
         ref_user.save()
-        context = {}
-        setSiteWideContext(context, request)
-        resp = {"success": True}
+        resp = {"success": True, "redirect": reverse("mediaviewer:signin")}
     except ValidationError as e:
         resp = {"success": False, "error": e.messages[0]}
     except Exception:
@@ -101,7 +75,7 @@ def change_password(request, uidb64):
     return JsonResponse(resp)
 
 
-def create_token_complete(request):
+def passkey_complete(request):
     context = {}
     setSiteWideContext(context, request)
     return render(request, "mediaviewer/passkey_complete.html", context)
@@ -168,92 +142,6 @@ def bypass_passkey(request, uidb64):
         request.session["theme"] = context["theme"]
         if "next" in request.GET and request.GET["next"]:
             return HttpResponseRedirect(request.GET["next"])
-        else:
-            return HttpResponseRedirect(reverse("mediaviewer:home"))
-
-    return render(request, "mediaviewer/home.html", context)
-
-
-@csrf_exempt
-def verify_token(request):
-    token = request.GET["token"]
-    next = request.GET.get("next") or request.POST.get("next")
-
-    payload = {"token": token}
-
-    resp = requests.post(
-        f"{conf_settings.PASSKEY_API_URL}/signin/verify",
-        json=payload,
-        headers={
-            "ApiSecret": conf_settings.PASSKEY_API_PRIVATE_KEY,
-        },
-        timeout=conf_settings.REQUEST_TIMEOUT,
-    )
-    resp.raise_for_status()
-    json_data = resp.json()
-
-    if next:
-        payload["next"] = next
-
-    try:
-        user = User.objects.get(username__iexact=json_data["userId"])
-    except Exception:
-        user = User.objects.get(pk=json_data["userId"])
-
-    context = {"loggedin": False}
-    siteGreeting = SiteGreeting.latestSiteGreeting()
-    context["active_page"] = "signin"
-    context["greeting"] = siteGreeting and siteGreeting.greeting or "SignIn"
-
-    if next:
-        context["next"] = next
-
-    try:
-        if not user.settings().can_login:
-            user_login_failed.send(
-                sender=User,
-                credentials={"username": user.username},
-                request=request,
-            )
-            raise ImproperLogin("User could not be logged in. E101")
-        else:
-            if user.is_active:
-                login_user(
-                    request, user, backend="django.contrib.auth.backends.ModelBackend"
-                )
-                context["loggedin"] = True
-                context["user"] = request.user
-                LoginEvent.new(request.user)
-                # TODO: Finish implementing signals
-                user_logged_in.send(
-                    sender=User,
-                    request=request,
-                    user=user,
-                )
-            else:
-                user_login_failed.send(
-                    sender=User,
-                    credentials={"username": user.username},
-                    request=request,
-                )
-                raise ImproperLogin("User is no longer active")
-
-    except ImproperLogin as e:
-        context["error_message"] = str(e)
-    except Exception as e:
-        if conf_settings.DEBUG:
-            context["error_message"] = str(e)
-        else:
-            context["error_message"] = "Incorrect username or password!"
-
-    setSiteWideContext(context, request)
-    if user and user.is_authenticated and not context.get("error_message"):
-        request.session["theme"] = context["theme"]
-        settings = user.settings()
-        if not user.email or settings.force_password_change:
-            return HttpResponseRedirect(reverse("mediaviewer:settings"))
-        elif next:
-            return HttpResponseRedirect(next)
         else:
             return HttpResponseRedirect(reverse("mediaviewer:home"))
 
@@ -367,7 +255,8 @@ class PasswordResetView(ContextMixin, DjangoPasswordResetView):
 
 
 class PasswordResetConfirmView(ContextMixin, DjangoPasswordResetConfirmView):
-    pass
+    def get_context_data(self, **kwargs):
+        return super().get_context_data(passkey_uid=self.kwargs["uidb64"], **kwargs)
 
 
 class PasswordResetDoneView(ContextMixin, DjangoPasswordResetDoneView):

@@ -29,7 +29,54 @@ Navigation failures leave the current content visible.
 
 Install Python dependencies from `uv.lock` and run `collectstatic` during
 deployment so django-htmx's bundled JavaScript is served with the other assets.
-No separate frontend framework or database migration is required.
+No separate frontend framework is required.
+
+## Passkey deployment
+
+MediaViewer uses `webauthn` in Django and the local `@simplewebauthn/browser`
+asset for passkey registration and sign-in. Install dependencies from
+`uv.lock` and `package-lock.json`, run `python manage.py migrate` to apply
+`0082_passkeys`, and run `python manage.py collectstatic --noinput`. The
+browser-facing HTTPS host is the WebAuthn relying party ID. When using a
+reverse proxy, configure it and Django so Django sees the public host and
+HTTPS scheme.
+
+After migrating the database, set `PASSWORDLESS_API_SECRET` in the command's
+environment to the Passwordless.dev application's secret. Run the import before
+the hosted service shuts down on January 28, 2027. See the
+[shutdown notice](https://docs.passwordless.dev/guide/eol) and the
+[credential export API](https://docs.passwordless.dev/guide/api#credentialslist).
+
+```sh
+python manage.py importpasskeys --origin https://media.example.com
+```
+
+The command imports passkeys directly from the API. If the API lists 1,000 users,
+the command also checks local usernames and Django user IDs. Supply
+`--user-ids users.txt` to include any additional historical IDs, one per line.
+
+To save a backup before importing, add `--output passwordless-export.json`.
+Use a new filename on access-controlled storage. The backup includes users,
+credentials, aliases, sign-in settings, and available authenticator lists.
+
+To retry from the saved dump, pass it as a positional argument. Individual
+credential lists and `{"values": [...]}` responses also work in this mode.
+
+```sh
+python manage.py importpasskeys passwordless-export.json --origin https://media.example.com
+```
+
+Use the same browser origin and hostname that were used for registration.
+The command matches the exported account to the local user, preserves the
+credential's user handle and signature counter, and leaves previously
+imported credentials intact on reruns. Keep the exports private. Users whose
+credentials cannot be imported can request an email sign-in link and register
+a new passkey. Passkey sign-in requires an authenticator that can verify the
+user.
+
+Remove `PASSKEY_API_URL` and `PASSKEY_API_PRIVATE_KEY` from the deployment
+environment. The `deletepasskeys` management command revokes a user's
+credentials in the MediaViewer database.
 
 ## TheTVDB filename inference
 

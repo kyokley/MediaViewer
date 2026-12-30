@@ -22,6 +22,7 @@
   "homepage": "https://github.com/kyokley/MediaViewer#readme",
   "dependencies": {
     "@popperjs/core": "^2.11.8",
+    "@simplewebauthn/browser": "^14.2.0",
     "bootstrap": "^5.3.3",
     "bootstrap-icons": "^1.11.3",
     "datatables.net-bs5": "^2.0.2",

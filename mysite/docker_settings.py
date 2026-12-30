@@ -31,8 +31,6 @@ if DEBUG:
 
     MIDDLEWARE += ("debug_toolbar.middleware.DebugToolbarMiddleware",)
 
-STATICFILES_DIRS += ("/node/node_modules",)
-
 BYPASS_SMTPD_CHECK = True
 
 SESSION_COOKIE_SECURE = False
@@ -44,3 +42,4 @@ EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
 
 MEDIA_URL = "/media/"
 MEDIA_ROOT = "/code/mediaviewer/static/media/"
+IMAGE_PATH = MEDIA_ROOT
