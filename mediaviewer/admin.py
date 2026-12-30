@@ -12,6 +12,8 @@ from mediaviewer.models import (
     MediaFile,
     MediaPath,
     Movie,
+    Passkey,
+    PasskeyChallenge,
     Poster,
     Request,
     SiteGreeting,
@@ -345,6 +347,41 @@ class ApiKeyAdmin(admin.ModelAdmin):
         "user",
     )
     search_fields = ("user",)
+
+
+@admin.register(Passkey)
+class PasskeyAdmin(admin.ModelAdmin):
+    list_display = ("id", "user", "rp_id", "credential_id_prefix", "sign_count")
+    list_select_related = ("user",)
+    search_fields = ("user__username", "rp_id", "=credential_id")
+    fields = ("id", "user", "rp_id", "credential_id", "sign_count")
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(PasskeyChallenge)
+class PasskeyChallengeAdmin(admin.ModelAdmin):
+    list_display = ("user", "origin", "expires_at")
+    list_display_links = None
+    list_select_related = ("user",)
+    ordering = ("-expires_at",)
+
+    def has_view_permission(self, request, obj=None):
+        # The challenge value is the primary key and would appear in detail URLs.
+        return obj is None and super().has_view_permission(request, obj)
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
 
 
 admin.site.site_url = "/mediaviewer"

@@ -17,6 +17,19 @@ class Passkey(models.Model):
             )
         ]
 
+    @property
+    def credential_id_prefix(self):
+        return self.credential_id[:4]
+
+    def __str__(self):
+        return (
+            f"<Passkey id={self.pk} user_id={self.user_id} rp_id={self.rp_id!r} "
+            f"credential_id_prefix={self.credential_id_prefix!r}>"
+        )
+
+    def __repr__(self):
+        return str(self)
+
 
 class PasskeyChallenge(models.Model):
     challenge = models.CharField(max_length=86, primary_key=True)
@@ -27,3 +40,12 @@ class PasskeyChallenge(models.Model):
         settings.AUTH_USER_MODEL, on_delete=models.CASCADE, null=True
     )
     expires_at = models.DateTimeField(db_index=True)
+
+    def __str__(self):
+        return (
+            f"<PasskeyChallenge user_id={self.user_id} origin={self.origin!r} "
+            f"expires_at={self.expires_at}>"
+        )
+
+    def __repr__(self):
+        return str(self)
