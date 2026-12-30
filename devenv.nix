@@ -33,11 +33,11 @@
       echo Scripts
       devenv info | awk /scripts/ RS="\n\n" ORS="\n\n" | tail -n "+2" | sort | awk '{$3=""; print $0}'
     '';
-    runtests.exec = "${pkgs.gnumake}/bin/make tests";
+    runtests.exec = "${pkgs.nix}/bin/nix run --no-update-lock-file .#tests";
     touch-history.exec = "touch .mv.history";
     build.exec = mkBuild "prod";
     build-dev.exec = mkBuild "dev";
-    pytest.exec = "${pkgs.gnumake}/bin/make pytest";
+    pytest.exec = "${pkgs.nix}/bin/nix run --no-update-lock-file .#tests -- pytest";
     shell.exec = ''
       ${pkgs.docker}/bin/docker compose run --rm mediaviewer bash
     '';
@@ -60,7 +60,7 @@
 
   # https://devenv.sh/tests/
   enterTest = ''
-    ${pkgs.gnumake}/bin/make tests
+    ${pkgs.nix}/bin/nix run --no-update-lock-file .#tests
   '';
 
   # https://devenv.sh/services/

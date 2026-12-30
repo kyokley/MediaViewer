@@ -8,10 +8,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout code
-        uses: actions/checkout@v2
-      - uses: astral-sh/setup-uv@v6
-      - name: Make tests
-        run: make tests
+        uses: actions/checkout@v4
+      - uses: cachix/install-nix-action@v30
+      - name: Run tests
+        run: nix run --no-update-lock-file .#tests
   publish:
     needs: test
     runs-on: ubuntu-latest

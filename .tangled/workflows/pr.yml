@@ -6,19 +6,16 @@ workflows:
     engine: microvm
     image: nixos
     dependencies:
-      - gnumake
       - docker
-      - docker-compose
-      - uv
     virtualisation:
       docker: true
     steps:
       - name: Check migrations
-        command: make check-migrations
+        command: nix run --no-update-lock-file .#tests -- check-migrations
       - name: Run pytest
-        command: make pytest
+        command: nix run --no-update-lock-file .#tests -- pytest
       - name: Run bandit
-        command: make bandit
+        command: nix run --no-update-lock-file .#bandit
   format-checks:
     when:
       - event: pull_request
