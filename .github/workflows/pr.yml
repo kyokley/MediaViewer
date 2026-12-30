@@ -8,6 +8,7 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@v2
+      - uses: astral-sh/setup-uv@v6
       - name: Check migrations
         run: make check-migrations
       - name: Run pytest

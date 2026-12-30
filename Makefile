@@ -6,6 +6,8 @@ USE_HOST_NET ?= 0
 
 export UID
 
+RUN_TEST_COMMAND = DJANGO_SETTINGS_MODULE=mysite.docker_settings MV_DB_HOST=127.0.0.1 SKIP_LOADING_TVDB_CONFIG=1 uv run --locked --python 3.14
+
 DOCKER_COMPOSE_EXECUTABLE=$$(command -v docker-compose >/dev/null 2>&1 && echo 'docker-compose' || echo 'docker compose')
 
 help: ## This help
@@ -53,16 +55,16 @@ db-shell: db-up ## Open a shell in a mediaviewer container
 	${DOCKER_COMPOSE_EXECUTABLE} exec postgres /bin/bash
 
 db-up:
-	${DOCKER_COMPOSE_EXECUTABLE} up -d postgres
+	${DOCKER_COMPOSE_EXECUTABLE} up -d --wait postgres
 
-pytest: build-dev db-up ## Run tests
-	${DOCKER_COMPOSE_EXECUTABLE} run --rm mediaviewer pytest -n 4
+pytest: db-up ## Run tests
+	${RUN_TEST_COMMAND} pytest -n 4 mediaviewer
 
-bandit: build-dev ## Run bandit tests
-	${DOCKER_COMPOSE_EXECUTABLE} run --rm --no-deps mediaviewer bandit -x ./mediaviewer/tests,./.venv,./.devenv* -vr .
+bandit: ## Run bandit tests
+	uv run --locked --python 3.14 bandit -x mediaviewer/tests -r mediaviewer mysite manage.py gunicorn.conf.py pdbrc.py
 
-check-migrations: build-dev ## Check for missing migrations
-	${DOCKER_COMPOSE_EXECUTABLE} run --rm mediaviewer python manage.py makemigrations --check
+check-migrations: db-up ## Check for missing migrations
+	${RUN_TEST_COMMAND} python manage.py makemigrations --check
 
 tests: check-migrations pytest bandit ## Run all tests
 

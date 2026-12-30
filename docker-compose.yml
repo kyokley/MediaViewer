@@ -1,3 +1,13 @@
+x-mediaviewer: &mediaviewer
+  image: ${MEDIAVIEWER_IMAGE:-kyokley/mediaviewer:latest}
+  environment:
+    DJANGO_SETTINGS_MODULE: mysite.docker_settings
+    SKIP_LOADING_TVDB_CONFIG: "1"
+  volumes:
+    - mediaviewer-state:/var/lib/mediaviewer
+    - ./mediaviewer/static/media:/code/mediaviewer/static/media
+  networks:
+    - mediaviewer-backend
 services:
   postgres:
     hostname: postgres
@@ -11,28 +21,29 @@ services:
       - mediaviewer-data:/var/lib/postgresql/data
     networks:
       - mediaviewer-backend
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+  migrate:
+    !!merge <<: *mediaviewer
+    command: ["mediaviewer-manage", "migrate", "--no-input"]
+    depends_on:
+      postgres:
+        condition: service_healthy
   mediaviewer:
-    image: kyokley/mediaviewer
-    environment:
-      - DJANGO_SETTINGS_MODULE=mysite.docker_settings
-      - MV_WEB_ROOT=/www
-      - MV_LOG_DIR=/logs
-      - SKIP_LOADING_TVDB_CONFIG=1
-    command: sh -c "python manage.py collectstatic --no-input && python manage.py migrate && python manage.py runserver 0.0.0.0:8000"
+    !!merge <<: *mediaviewer
+    command: ["mediaviewer-manage", "runserver", "--noreload", "--insecure", "0.0.0.0:8000"]
     hostname: mediaviewer
     depends_on:
-      - "postgres"
+      migrate:
+        condition: service_completed_successfully
     ports:
       - "8000:8000"
-    tty: true
-    stdin_open: true
-    networks:
-      - mediaviewer-backend
-    volumes:
-      - .:/code
-      - ./.mv.history:/home/user/.bash_history
 # Persistent Volumes
 volumes:
   mediaviewer-data:
+  mediaviewer-state:
 networks:
   mediaviewer-backend:

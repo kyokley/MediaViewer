@@ -16,7 +16,7 @@ DATABASES = {
         "NAME": "postgres",
         "USER": "postgres",
         "PASSWORD": "postgres",  # nosec B105
-        "HOST": "postgres",
+        "HOST": os.environ.get("MV_DB_HOST", "postgres"),
         "PORT": "",  # Set to empty string for default.
     },
 }
