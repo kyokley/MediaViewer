@@ -25,6 +25,50 @@
     packages = forAllSystems (system: let
       pkgs = nixpkgs.legacyPackages.${system};
       inherit (pkgs) lib;
+      bandit = pkgs.writeShellApplication {
+        name = "bandit";
+        text = ''
+          exec ${lib.getExe' pkgs.bandit "bandit"} -x mediaviewer/tests \
+            -r mediaviewer mysite manage.py gunicorn.conf.py pdbrc.py "$@"
+        '';
+      };
+      tests = pkgs.writeShellApplication {
+        name = "tests";
+        runtimeInputs = [pkgs.docker-compose pkgs.uv];
+        text = ''
+          case "$*" in
+            ""|check-migrations|pytest) ;;
+            *)
+              echo "Usage: tests [check-migrations|pytest]" >&2
+              exit 2
+              ;;
+          esac
+
+          docker-compose up -d --wait postgres
+          export DJANGO_SETTINGS_MODULE=mysite.docker_settings
+          export MV_DB_HOST=127.0.0.1
+          export SKIP_LOADING_TVDB_CONFIG=1
+          run=(uv run --locked --python ${pkgs.python314}/bin/python3.14)
+
+          check_migrations() {
+            "''${run[@]}" python manage.py makemigrations --check
+          }
+
+          run_pytest() {
+            "''${run[@]}" pytest -n 4 mediaviewer
+          }
+
+          case "$*" in
+            check-migrations) check_migrations ;;
+            pytest) run_pytest ;;
+            *)
+              check_migrations
+              run_pytest
+              exec ${lib.getExe bandit}
+              ;;
+          esac
+        '';
+      };
       frontend = pkgs.buildNpmPackage {
         pname = "mediaviewer-frontend";
         version = "1.0.0";
@@ -200,7 +244,7 @@
         };
     in
       {
-        inherit mediaviewer mediaviewer-prod;
+        inherit bandit tests mediaviewer mediaviewer-prod;
         default = mediaviewer;
       }
       // lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
