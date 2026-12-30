@@ -231,9 +231,10 @@ class Command(BaseCommand):
             for index, record in enumerate(records, start=1):
                 try:
                     if record["rpid"] != rp_id or record["origin"] != origin:
-                        raise ValueError(
+                        self.stderr.write(
                             "Credential does not match the requested RP ID and origin"
                         )
+                        continue
                     descriptor = record["descriptor"]
                     if descriptor["type"] != "public-key":
                         raise ValueError("Expected a public-key credential")

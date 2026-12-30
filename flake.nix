@@ -100,6 +100,10 @@
             ++ lib.optionals withDevDependencies [
               (fromLock "django-debug-toolbar" [django sqlparse])
               (fromLock "django-silk" [django (fromLock "gprof2dot" []) sqlparse])
+              (fromLock "pdbpp" [
+                (fromLock "fancycompleter" [])
+                (fromLock "pygments" [])
+              ])
             ]);
       mkMediaviewer = python:
         pkgs.stdenvNoCC.mkDerivation {
@@ -167,7 +171,8 @@
         };
       mediaviewer = mkMediaviewer (pythonFor true);
       mediaviewer-prod = mkMediaviewer (pythonFor false);
-      mkDocker = mvPkg: pkgs.dockerTools.buildLayeredImage {
+      mkDocker = mvPkg:
+        pkgs.dockerTools.buildLayeredImage {
           name = mvPkg.pname;
           tag = mvPkg.version;
           contents = [
