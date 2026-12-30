@@ -46,6 +46,9 @@
     down.exec = ''
       ${pkgs.docker}/bin/docker compose down --remove-orphans
     '';
+    up.exec = ''
+      ${pkgs.docker}/bin/docker compose up
+    '';
     clear.exec = ''
       ${pkgs.docker}/bin/docker compose down --remove-orphans -v
     '';
