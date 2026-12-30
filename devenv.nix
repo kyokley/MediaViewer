@@ -37,9 +37,7 @@
     touch-history.exec = "touch .mv.history";
     build.exec = mkBuild "prod";
     build-dev.exec = mkBuild "dev";
-    pytest.exec = ''
-      ${pkgs.docker}/bin/docker compose run --rm mediaviewer pytest -n 4
-    '';
+    pytest.exec = "${pkgs.gnumake}/bin/make pytest";
     shell.exec = ''
       ${pkgs.docker}/bin/docker compose run --rm mediaviewer bash
     '';
