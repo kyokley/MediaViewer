@@ -253,12 +253,11 @@ li.nav-item > a.btn-outline-primary:hover {
 }
 
 .row-highlight {
-    background-color: var(--bs-primary) !important;
-    transition: all .4s ease-in-out;
+    --bs-table-bg: var(--bs-primary);
 }
 
-.base-row {
-    transition: all .4s ease-in-out;
+.table > tbody > .base-row > * {
+    transition: background-color .4s ease-in-out;
 }
 
 a.carousel-link {
