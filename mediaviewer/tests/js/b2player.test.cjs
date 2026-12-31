@@ -202,7 +202,10 @@ function createPlayer(fetcher = async () => ({ ok: true, json: async () => ({ of
             if (configPatch.localPlayThrows) throw new Error("secret local play error");
             if (configPatch.localPlayFailure) return Promise.reject(new Error("secret local play error"));
             if (this.currentTime >= this.duration) this.currentTime = 0;
-            queueMicrotask(() => this.dispatch("play"));
+            queueMicrotask(() => {
+                this.dispatch("play");
+                if (!this.paused) this.dispatch("playing");
+            });
             return Promise.resolve();
         },
         load() { this.loadCalls += 1; queueMicrotask(() => textTracks.dispatch("change")); },
@@ -863,6 +866,105 @@ test("Chromecast timeline uses matching remote time, seeks remotely, and refresh
     assert.equal(player.intervals.size, 0);
     player.context.window.MediaViewerPlayer.dispose();
     assert.equal(player.intervals.size, 0);
+});
+
+test("Chromecast checkpoints receiver progress and resumes it after reopening", async () => {
+    const pendingSave = deferred();
+    let storedOffset = 12;
+    const respond = async (url, options) => {
+        if (url === "/progress" && options.method === "GET") return ok({ offset: storedOffset });
+        if (url === "/progress" && options.method === "POST") {
+            const offset = Number(requestBody({ options }).offset);
+            if (offset === 25) await pendingSave.promise;
+            storedOffset = offset;
+            return ok();
+        }
+        return media();
+    };
+    const player = createPlayer(respond, { testMediaFetch: true });
+    const saves = () => player.requests.filter(({ url, options }) =>
+        url === "/progress" && options.method === "POST",
+    );
+    await tick();
+    player.video.dispatch("loadedmetadata");
+    await tick();
+    const cast = player.context.window.cast;
+    cast.context.sessionListener({ sessionState: "SESSION_STARTED" });
+    await tick();
+    const remote = cast.session.getMediaSession();
+    let position = 25;
+    remote.getEstimatedTime = () => position;
+    const [refresh, save] = player.intervals.values();
+    refresh();
+    assert.equal(saves().length, 0);
+    save();
+    await tick();
+    assert.equal(player.video.currentTime, 12);
+    assert.equal(requestBody(saves()[0]).offset, "25");
+
+    position = 35;
+    save();
+    position = 40;
+    remote.playerState = "PAUSED";
+    remote.updateListener(true);
+    remote.updateListener(true);
+    assert.equal(player.intervals.size, 0);
+    position = 45;
+    player.windowListeners.pagehide();
+    position = 50;
+    cast.context.sessionListener({ sessionState: "SESSION_ENDED" });
+    assert.equal(player.video.currentTime, 50);
+    player.context.window.MediaViewerPlayer.dispose();
+
+    const returning = createPlayer(respond, { testMediaFetch: true },
+        player.context.window.__mediaViewerPlayerShared);
+    await tick();
+    returning.video.dispatch("loadedmetadata");
+    await tick();
+    assert.equal(returning.requests.some(({ url }) => url === "/progress"), false);
+    pendingSave.resolve();
+    await returning.context.window.MediaViewerPlayer.ready;
+    await tick();
+    assert.deepEqual(saves().map((request) => requestBody(request).offset), ["25", "40", "45", "50"]);
+    assert.equal(saves()[2].options.keepalive, true);
+    assert.equal(returning.video.currentTime, 50);
+});
+
+test("Chromecast saves the latest valid position on player disposal", async () => {
+    const player = createPlayer(async () => media(), { testMediaFetch: true, estimatedTime: 42 });
+    await tick();
+    player.video.dispatch("loadedmetadata");
+    const cast = player.context.window.cast;
+    cast.context.sessionListener({ sessionState: "SESSION_STARTED" });
+    await tick();
+    cast.session.getMediaSession().getEstimatedTime = () => NaN;
+    player.context.window.MediaViewerPlayer.dispose();
+    await player.context.window.MediaViewerPlayer.ready;
+    const saves = player.requests.filter(({ url, options }) =>
+        url === "/progress" && options.method === "POST",
+    );
+    assert.deepEqual(saves.map((request) => requestBody(request).offset), ["42"]);
+    assert.equal(player.intervals.size, 0);
+});
+
+test("Chromecast completion clears progress and disconnect does not recreate it", async () => {
+    const player = createPlayer(async () => media(), { testMediaFetch: true, viewed_url: "/viewed" });
+    await tick();
+    player.video.dispatch("loadedmetadata");
+    const cast = player.context.window.cast;
+    cast.context.sessionListener({ sessionState: "SESSION_STARTED" });
+    await tick();
+    const remote = cast.session.getMediaSession();
+    player.context.window.chrome.cast.media.IdleReason = { FINISHED: "FINISHED" };
+    remote.playerState = "IDLE";
+    remote.idleReason = "FINISHED";
+    remote.updateListener(false);
+    cast.context.sessionListener({ sessionState: "SESSION_ENDED" });
+    await player.context.window.MediaViewerPlayer.ready;
+    const writes = player.requests.filter(({ options }) => options.method !== "GET");
+    assert.deepEqual(writes.map(({ url, options }) => [url, options.method]), [
+        ["/progress", "DELETE"], ["/viewed", "POST"],
+    ]);
 });
 
 test("Cast return restores the latest valid position from the matching receiver", async () => {
@@ -2011,7 +2113,9 @@ test("failed playback-position save shows a fading notice", async () => {
     player.video.dispatch("loadedmetadata");
     await tick();
     player.video.currentTime = 10;
-    player.video.dispatch("pause");
+    player.video.dispatch("play");
+    player.video.dispatch("playing");
+    [...player.intervals.values()][0]();
     await tick();
     const status = player.elements["player-status"];
     assert.equal(status.textContent, "Could not save playback position");
@@ -2124,6 +2228,7 @@ test("native replay from the beginning resets completion and starts one save tim
     await tick();
     player.video.currentTime = 0;
     player.video.dispatch("play");
+    player.video.dispatch("playing");
     assert.equal(player.video.paused, false);
     assert.equal(player.intervals.size, 1);
     [...player.intervals.values()][0]();
@@ -2159,7 +2264,9 @@ test("pending old save is skipped at restart; threshold and subsequent play save
     player.video.dispatch("loadedmetadata");
     await tick();
     player.video.currentTime = 94.9;
-    player.video.dispatch("pause");
+    player.video.dispatch("play");
+    player.video.dispatch("playing");
+    [...player.intervals.values()][0]();
     const restart = player.elements["start-over"].click();
     player.video.currentTime = 95;
     player.video.dispatch("timeupdate");
@@ -2167,13 +2274,14 @@ test("pending old save is skipped at restart; threshold and subsequent play save
     await restart;
     await tick();
     assert.equal(player.requests.filter((r) => r.url === "/viewed").length, 0);
+    assert.equal(player.requests.filter((r) => r.options.method === "POST").length, 0);
     assert.equal(player.video.currentTime, 0);
-    player.video.paused = false;
     player.video.dispatch("play");
+    player.video.dispatch("playing");
     assert.equal(player.intervals.size, 1);
     player.video.pause();
-    player.video.paused = false;
     player.video.dispatch("play");
+    player.video.dispatch("playing");
     assert.equal(player.intervals.size, 1, "native replay does not duplicate timer");
     [...player.intervals.values()][0]();
     await tick();
@@ -2246,6 +2354,52 @@ test("retry before and after metadata reloads with selected position; stale GET 
     assert.match(retryMarkup, /class="visually-hidden">Retrying…<\/span>/);
 });
 
+test("pausing saves one checkpoint and stops background progress saves", async () => {
+    const pending = deferred();
+    const player = createPlayer(async (_url, options) =>
+        options.method === "POST" ? pending.promise : ok({ offset: null }),
+    );
+    const saves = () => player.requests.filter(({ url, options }) =>
+        url === "/progress" && options.method === "POST",
+    );
+    await tick();
+    player.video.dispatch("loadedmetadata");
+    await tick();
+    player.context.document.visibilityState = "hidden";
+    player.documentListeners.visibilitychange();
+    player.video.dispatch("play");
+    assert.equal(player.intervals.size, 0);
+    player.video.dispatch("playing");
+    const [save] = player.intervals.values();
+    player.video.currentTime = 15;
+    save();
+    await tick();
+    assert.equal(saves().length, 1);
+
+    player.video.currentTime = 30;
+    save();
+    player.windowListeners.pagehide();
+    player.video.dispatch("waiting");
+    assert.equal(player.intervals.size, 0);
+    player.documentListeners.visibilitychange();
+    player.video.currentTime = 31;
+    player.video.pause();
+    assert.equal(player.intervals.size, 0);
+    player.video.currentTime = 40;
+    player.video.dispatch("pause");
+    player.documentListeners.visibilitychange();
+    player.windowListeners.pagehide();
+    pending.resolve(ok());
+    await tick();
+    assert.deepEqual(saves().map((request) => requestBody(request).offset), ["15", "31"]);
+
+    await player.video.play();
+    assert.equal(player.intervals.size, 1);
+    [...player.intervals.values()][0]();
+    await tick();
+    assert.deepEqual(saves().map((request) => requestBody(request).offset), ["15", "31", "40"]);
+});
+
 test("page exit serializes a keepalive save behind pending writes", async () => {
     const pending = deferred();
     const player = createPlayer((url, options) => options.method === "GET" ? Promise.resolve(ok({ offset: null })) : options.method === "POST" ? pending.promise : Promise.resolve(ok()));
@@ -2253,10 +2407,11 @@ test("page exit serializes a keepalive save behind pending writes", async () => 
     player.video.dispatch("loadedmetadata");
     await tick();
     player.video.currentTime = 31;
-    player.video.dispatch("pause");
+    player.video.dispatch("play");
+    player.video.dispatch("playing");
+    [...player.intervals.values()][0]();
     await tick();
-    player.context.document.visibilityState = "hidden";
-    player.documentListeners.visibilitychange();
+    player.windowListeners.pagehide();
     assert.equal(player.requests.filter((r) => r.options.method === "POST").length, 1);
     pending.resolve(ok());
     await tick();
@@ -3412,6 +3567,7 @@ test("player init is idempotent and dispose clears timers and page listeners", a
     player.video.dispatch("loadedmetadata");
     await tick();
     player.video.dispatch("play");
+    player.video.dispatch("playing");
     assert.equal(player.intervals.size, 1);
     api.dispose();
     assert.equal(player.intervals.size, 0);
@@ -3487,8 +3643,11 @@ test("returning player waits for prior page progress writes before resume lookup
     outgoing.video.dispatch("loadedmetadata");
     await tick();
     outgoing.video.currentTime = 19;
-    outgoing.video.dispatch("pause");
+    outgoing.video.dispatch("play");
+    outgoing.video.dispatch("playing");
+    [...outgoing.intervals.values()][0]();
     await tick();
+    outgoing.video.pause();
     outgoing.context.window.MediaViewerPlayer.dispose();
 
     const returning = createPlayer(async (url, options) =>
