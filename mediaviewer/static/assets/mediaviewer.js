@@ -133,40 +133,13 @@ function dataTableConfig($, sortOrder, table_data_page, ajax_path) {
       {
         text: "Clear All Viewed",
         action: function (e, dt, node, config) {
-          var update_payload = {
-            media_files: {},
-          };
-          selected_rows = $(".viewed-checkbox:checked").get();
-          file_ids = [];
-
-          for (var i = 0; i < selected_rows.length; i++) {
-            elem = selected_rows[i];
-            file_ids.push(elem.name);
-            elem.removeAttribute("checked");
-            elem.checked = false;
-            update_payload["media_files"][elem.name] = false;
-          }
-
-          _ajaxCheckBox(update_payload, "media_file", false);
+          setAllViewed($, false);
         },
       },
       {
         text: "Mark All Viewed",
         action: function (e, dt, node, config) {
-          var update_payload = {
-            media_files: {},
-          };
-          selected_rows = $(".viewed-checkbox:not(:checked)").get();
-          file_ids = [];
-
-          for (var i = 0; i < selected_rows.length; i++) {
-            elem = selected_rows[i];
-            file_ids.push(elem.name);
-            elem.setAttribute("checked", "true");
-            elem.checked = true;
-            update_payload["media_files"][elem.name] = true;
-          }
-          _ajaxCheckBox(update_payload, "media_file", false);
+          setAllViewed($, true);
         },
       },
     ];
@@ -227,76 +200,59 @@ function prepareTableForRequests($) {
   });
 }
 
-function ajaxMovieCheckBox(file_ids, is_detail_page) {
-  update_payload = {
-    csrfmiddlewaretoken: csrf_token,
-    movies: {},
-  };
-
-  file_ids.forEach((val, idx) => {
-    var box = document.getElementsByName(val)[0];
-    var checked = box.checked;
-    update_payload["movies"][val] = checked;
-    box.setAttribute("disabled", "disabled");
+function setAllViewed($, viewed) {
+  const ids = [];
+  $(".viewed-checkbox:enabled").each(function () {
+    if (this.checked === viewed) return;
+    this.checked = viewed;
+    ids.push(this.name);
   });
+  if (ids.length) ajaxTVCheckBox(ids, false);
+}
 
-  _ajaxCheckBox(update_payload, "movie", is_detail_page);
+function ajaxMovieCheckBox(file_ids, is_detail_page) {
+  _ajaxCheckBox(file_ids, "movies", is_detail_page);
 }
 
 function ajaxTVCheckBox(file_ids, is_detail_page) {
-  update_payload = {
-    csrfmiddlewaretoken: csrf_token,
-    media_files: {},
-  };
-
-  file_ids.forEach((val, idx) => {
-    var box = document.getElementsByName(val)[0];
-    var checked = box.checked;
-    update_payload["media_files"][val] = checked;
-    box.setAttribute("disabled", "disabled");
-  });
-
-  _ajaxCheckBox(update_payload, "media_file", is_detail_page);
+  _ajaxCheckBox(file_ids, "media_files", is_detail_page);
 }
 
-function _ajaxCheckBox(update_payload, movie_or_media_file, is_detail_page) {
+function _ajaxCheckBox(file_ids, key, is_detail_page) {
+  const updates = {};
+  const boxes = new Map();
+  for (const id of file_ids) {
+    const box = document.getElementsByName(id)[0];
+    boxes.set(id, box);
+    updates[id] = box.checked;
+    box.disabled = true;
+  }
+
+  // A table redraw can replace a checkbox while the request is in flight.
+  function finishUpdate(saved) {
+    const selectors = [];
+    for (const [id, box] of boxes) {
+      if (box !== document.getElementsByName(id)[0]) continue;
+      if (!saved) box.checked = !updates[id];
+      box.disabled = false;
+      selectors.push("#saved-" + id);
+    }
+    return selectors;
+  }
+
   jQuery.ajax({
     url: "/mediaviewer/ajaxviewed/",
     type: "POST",
     contentType: "application/json",
     processData: false,
-    data: JSON.stringify(update_payload),
+    data: JSON.stringify({ csrfmiddlewaretoken: csrf_token, [key]: updates }),
     success: function (json) {
-      if (json.errmsg !== "") {
-        alert(json.errmsg);
-      } else {
-        selectors = [];
-
-        if (movie_or_media_file === "movie") {
-          res_data = json.data["movies"];
-        } else {
-          res_data = json.data["media_files"];
-        }
-
-        for (let file_id in res_data) {
-          viewed = Boolean(res_data[file_id][0]);
-
-          selectors.push("#saved-" + file_id);
-
-          var box = document.getElementsByName(file_id)[0];
-          box.removeAttribute("disabled");
-        }
-
-        var selector_str = "";
-        for (var i = 0; i < selectors.length; i++) {
-          if (i == selectors.length - 1) {
-            selector_str += selectors[i];
-          } else {
-            selector_str += selectors[i] + ",";
-          }
-        }
-
-        savedFields = $(selector_str);
+      const saved = json && json.errmsg === "";
+      const selectors = finishUpdate(saved);
+      if (!saved) {
+        alert((json && json.errmsg) || "Could not save viewed status.");
+      } else if (selectors.length) {
+        const savedFields = $(selectors.join(","));
 
         var fadeOutLength;
         if (is_detail_page) {
@@ -320,6 +276,7 @@ function _ajaxCheckBox(update_payload, movie_or_media_file, is_detail_page) {
       }
     },
     error: function (xhr, errmsg, err) {
+      finishUpdate(false);
       alert(xhr.status + ": " + xhr.responseText);
     },
   });
