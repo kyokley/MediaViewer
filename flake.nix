@@ -220,7 +220,7 @@
       mediaviewer-prod = mkMediaviewer (pythonFor false);
       mkDocker = mvPkg:
         pkgs.dockerTools.buildLayeredImage {
-          name = mvPkg.pname;
+          name = "kyokley/${mvPkg.pname}";
           tag = mvPkg.version;
           contents = [
             pkgs.cacert
