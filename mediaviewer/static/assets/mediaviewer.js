@@ -189,9 +189,7 @@ function dataTableConfig($, sortOrder, table_data_page, ajax_path) {
 }
 
 function configureTooltips($) {
-  options = {
-    animated: true,
-    placement: placePopover,
+  const options = {
     html: true,
     delay: 200,
   };
@@ -199,25 +197,6 @@ function configureTooltips($) {
     $(".img-preview").popover("dispose").popover(options);
     $(".skip-btn").popover("dispose").popover();
   });
-}
-
-function placePopover(popover_node, trigger_node) {
-  if (!popover_node._element.matches(":hover")) {
-    $(trigger).hide();
-    return "manual";
-  }
-
-  $(".popover-body").on("click", function () {
-    var popover = popover_node;
-    var trigger = trigger_node;
-    $(this).hide();
-  });
-  $(".popover-body").on("mouseleave", function () {
-    var popover = popover_node;
-    var trigger = trigger_node;
-    $(this).hide();
-  });
-  return "auto";
 }
 
 function prepareTableForRequests($) {
