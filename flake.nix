@@ -221,7 +221,7 @@
       mkDocker = mvPkg:
         pkgs.dockerTools.buildLayeredImage {
           name = "kyokley/${mvPkg.pname}";
-          tag = mvPkg.version;
+          tag = "latest";
           contents = [
             pkgs.cacert
             (pkgs.dockerTools.fakeNss.override {
